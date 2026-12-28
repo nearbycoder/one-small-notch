@@ -53,10 +53,12 @@ npm run serve          # then open the address it prints
 
 ```sh
 bash tools/build.sh check                     # blood test, check and lint
-npm test                                      # saves, story and builds
+npm test                                      # shaders, saves, story and builds
 node tests/upgrades.mjs                       # buys all 96 and measures what each one does
 node tests/campaign.mjs torrent 5 all         # one simulated player, start to credits
 node tests/hands.mjs mouse 1280x720 40        # plays in a real browser with real input events
+node tests/pages.mjs chromium 390x844         # every page and menu: labels, targets, text size, frame times
+DRIVER=gl node tools/trailer/film.mjs OUT --still dry look  # the same scenes on another graphics driver, for tests/drivers.py
 ```
 
 ### The trailer

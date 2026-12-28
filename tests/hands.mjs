@@ -114,6 +114,7 @@ async function buy(i) {
       if (how === 'mouse') { await pg.mouse.move(cx - dx / 2, cy - dy / 2); await pg.mouse.down(); await pg.mouse.move(cx, cy, {steps: 2}); await pg.mouse.move(cx + dx / 2, cy + dy / 2, {steps: 2}); await pg.mouse.up() } else { await finger('touchStart', [[cx - dx / 2, cy - dy / 2]]); await finger('touchMove', [[cx, cy]]); await finger('touchMove', [[cx + dx / 2, cy + dy / 2]]); await finger('touchEnd', []) }
       await real(20)
     }
+    for (let k = 0; k < 40 && await pg.evaluate(() => notch.ui.map.pick) !== i; k++) await real(50)
     await real(20); await hit('#buybtn:not(:disabled)')
   }
   const ok = (await look()).rank[i]; return ok
