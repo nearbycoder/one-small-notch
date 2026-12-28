@@ -40,7 +40,7 @@ void main(){vec2 c=aSeed.xy;vec4 A=sm(tA,c),B=sm(tB,c);float g=spline(tA,c).x;fl
 const FRAG = `
 in vec3 vPos;in vec3 vN;in vec3 vT;in float vG;layout(location=0) out vec4 o0;
 ${LIGHT}
-void main(){vec3 n=vN;float t=vT.x,rough=.6;vec3 c;
+void main(){vec3 n=vN;float t=max(vT.x,0.),rough=.6;vec3 c;
  #if KIND==0
  vec3 lush=mix(vec3(.10,.19,.025),vec3(.34,.46,.07),t);vec3 dry=mix(vec3(.24,.17,.03),vec3(.62,.44,.10),t);c=mix(dry,lush,smoothstep(.35,.85,vG+vT.y*.25));c*=.8+.4*vT.z;
  #elif KIND==1

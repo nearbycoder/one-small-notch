@@ -122,6 +122,8 @@ pub fn end_flood(mut w: World) {
     let f = w.flood
     if f.on == 0 { return }
     w.last = f
+    // Every try at a long chain gets Hob a little nearer to calling it one.
+    if f.links >= 12 { goal(mut w, GOAL_CHAIN, 1.0) }
     // Sand drinks what comes, so a flood has crossed when it wets the far edge.
     if f.far > 0.94 && w.mode != 3 { goal(mut w, GOAL_CROSS, 1.0) }
     w.flood.on = 0

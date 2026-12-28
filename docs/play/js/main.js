@@ -119,7 +119,7 @@ class App {
     this.input.release(); if (!this.act('travel', r)) return
     this.arrive(d)
   }
-  arrive(d) { const c = this.view.cam; this.hand.x = 66; this.hand.y = Math.max(20, this.sim.call('crest', 0, 71)); this.hand.live = false; this.hand.tool = 0; this.chain = 0; c.reach = this.sim.w.book.reach; c.now.z -= d * 73.44; c.home(this.sim.w.book.reach); c.vista(this.seenVista?.[c.reach] ? 1.2 : 4); (this.seenVista ||= {})[c.reach] = 1; this.audio.reach = this.sim.w.book.reach; this.audio.play('map', .6); this.ui.hint(''); this.banner(); this.ask(1.6) }
+  arrive(d) { const c = this.view.cam; this.hand.x = this.ending ? 82 : 66; this.hand.y = this.ending ? 29 : Math.max(20, this.sim.call('crest', 0, 71)); this.hand.live = false; this.hand.tool = 0; this.chain = 0; c.reach = this.sim.w.book.reach; c.now.z -= d * 73.44; c.home(this.sim.w.book.reach); c.vista(this.seenVista?.[c.reach] ? 1.2 : 4); (this.seenVista ||= {})[c.reach] = 1; this.audio.reach = this.sim.w.book.reach; this.audio.play('map', .6); this.ui.hint(''); this.banner(); this.ask(1.6) }
   banner() { const r = REACH[this.sim.w.book.reach], e = $('receipt'); e.innerHTML = `<b>${r.name}</b>${r.sub}`; e.classList.add('on'); clearTimeout(this.ui.rt); this.ui.rt = setTimeout(() => e.classList.remove('on'), 3400) }
   dry(weather) {
     $('fade').style.background = '#e9b98a'; $('fade').style.opacity = 1
@@ -261,6 +261,8 @@ ended() {
     if (flooding && box) { box.y1 = Math.max(box.y1, Math.min(204, f.far * 200 + 12)); if (f.far > .45) box.y0 = Math.min(box.y0 + (f.far - .45) * 100, box.y1 - 60) }
     if (h.tool === 2 || h.tool === 1) { box = {x0: 20, y0: 10, x1: 108, y1: 190} }
     if (c.look > 0 && h.down) c.look = .001
+    // Going home for the last cut: the great bank is what matters now, behind the spring.
+    if (this.ending && !flooding && h.tool === 0) box = {x0: 38, y0: 2, x1: 94, y1: 50}
     c.direct(dt, {flooding, box, busy: h.down || this.input.mode === 'dig' || this.input.mode === 'sweep'})
     this.view.wide = this.finished || c.mood === 'vista' || c.mood === 'title' || c.now.fov > (c.tall ? 50 : 42)
   }
@@ -279,12 +281,16 @@ ended() {
     if (this.storm > 0) this.storm -= dt
     if (w.rain > 0 || this.storm > 0) for (let i = 0; i < 260 * dt * 10 * v.spray.budget * .1; i++) { const x = Math.random() * 126, y = Math.random() * 206; v.spray.one((64 - x) * .36, v.cam.mid + 16 + Math.random() * 8, y * .36 + v.reach * 73.44, 0, -16, 0, 0, .05, 1.6, null, {g: 6, drag: 0, floor: v.ground(x, y)}) }
     this.audio.update(dt, {out, flow, green: w.green, wheel, rain: w.rain > 0 || this.storm > 0, hum: b.rank[C.HUM] && w.springs.some(q => q.state === 1 && q.hum > 0), sea: w.mode === 2 || b.won && b.reach === 3 ? .8 : 0, far: w.flood.on ? w.flood.far : 0, links: w.flood.on ? this.chain : 0, score: w.mode === 1 || w.mode === 2 ? 1 : this.playing ? .06 : .1})
+    // A half-cut notch holds. Say so, or nobody knows what the water is waiting for.
+    if (w.mode === 1 && w.stage === 0) { this.still += dt; this.ui.hint(this.still > 2.5 ? {mouse: 'Drag right across the bank, until the water finds the notch', touch: 'Drag right across the bank, until the water finds the notch', key: 'Hold Space and walk right across the bank, until the water finds the notch', pad: 'Hold A and walk right across the bank, until the water finds the notch'}[this.input.kind] : ''); return }
+    if (w.mode === 1 && w.stage === 1 && this.still) { this.still = 0; this.ui.hint('') }
     if (!this.playing || w.mode === 1 || w.mode === 2) return
     // Nudges, only when nothing has happened for a while.
     this.still += dt; const ready = w.springs[0].state === 1 && w.springs[0].dug === 0
     if (b.floods === 0 && this.still > 2.5) this.ui.hint({mouse: 'Hold the button and drag the spade across the dam', touch: 'Drag your finger across the dam', key: 'Arrows move the spade. Hold Space to dig', pad: 'Left stick moves the spade. Hold A to dig'}[this.input.kind])
     else if (b.floods === 1 && ready && this.still > 6) this.ui.hint('The spring is full again. Try another spot')
     else if (b.floods > 0 && b.floods < 9 && !w.flood.on && ready && this.still > 14) this.ui.hint('Cut the dam whenever you like')
+    else if (this.ending && !w.flood.on && this.still > 4) this.ui.hint({mouse: 'The great bank is behind the spring. Drag the spade across it', touch: 'The great bank is behind the spring. Drag your finger across it', key: 'The great bank is behind the spring. Down arrow, and hold Space', pad: 'The great bank is behind the spring. Pull the stick down and hold A'}[this.input.kind])
     else if (this.still < 1) this.ui.hint('')
     if (this.still > 75) this.aside('idle')
     if (w.ducks && b.rank[C.DUCK]) this.aside('duck'); if (w.frogs && b.rank[C.FROG]) this.aside('frog')

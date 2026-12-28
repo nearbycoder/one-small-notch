@@ -87,7 +87,7 @@ export class View {
       this.cam.reach = r; this.valleys[r].age?.fill(9); this.rubble.was = null
     }
     const v = this.valleys[r]
-    if (dt > 0 || fresh) { v.read(w.land, fresh ? 0 : dt, w.mode === 2 ? .5 : 1); this.looks[r].set(w.land.look_a); this.flora.sets[r].ground = w.land.look_a }
+    if (dt > 0 || fresh) { v.read(w.land, fresh ? 0 : dt, w.mode === 2 ? .5 : 1); this.looks[r].set(w.land.look_a); this.flora.sets[r].ground = this.looks[r] }
     this.valleys.forEach((q, i) => { const near = w.mode !== 3 || i === 0; q.ground.visible = q.water.visible = near; this.props.groups[i].visible = near && !(w.mode === 3) })
     this.flora.sets.forEach((s, i) => { for (const m of s.meshes) if (Math.abs(i - r) > 1 && !this.wide) m.visible = false; else if (i === r) m.visible = true })
     this.flora.update(sim, r, o)

@@ -13,7 +13,7 @@ export class Input {
     addEventListener('keydown', e => this.key(e)); addEventListener('keyup', e => { this.keys.delete(e.code); if (e.code === 'Space' || e.code === 'Enter') this.dig(false, 'key') })
     addEventListener('blur', () => this.release())
   }
-  release() { this.keys.clear(); this.pts.clear(); this.mode = null; const h = this.app.hand; if (h) h.down = false; this.latched = false }
+  release() { this.keys.clear(); this.pts.clear(); this.mode = null; const h = this.app.hand; if (h) h.down = false; this.latched = false; this.holding = false }
   at(e, live) { const r = this.c.getBoundingClientRect(), v = this.app.view; return pick(v.stage.cam, (e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2, this.app.sim.w.land, v.reach, live) }
   down(e) {
     const a = this.app; a.gesture(); this.kind = e.pointerType === 'touch' ? 'touch' : 'mouse'; this.steer = false; this.c.focus({preventScroll: true})
@@ -50,7 +50,7 @@ export class Input {
     if (!this.pts.size) this.mode = null; else if (this.mode === 'pinch') this.mode = 'pan', this.far = 99
   }
   dig(on, from) {
-    const a = this.app, h = a.hand; if (!on) { if (!prefs.all.latch) h.down = false; return }
+    const a = this.app, h = a.hand; this.holding = on && !prefs.all.latch; if (!on) { if (!prefs.all.latch) h.down = false; return }
     this.kind = from; this.steer = true; h.live = true
     const i = a.touchable(h); if (i != null && (h.tool === 2 || a.sim.w.rigs[i].kind && a.sim.w.rigs[i].kind !== 4)) { const [x, y] = a.view.project(a.sim.w.land.lips[i].x, a.sim.w.land.lips[i].y, a.sim.w.land.lips[i].level); a.use(i, x, y); return }
     if (a.diggable(h)) h.down = prefs.all.latch ? !h.down : true; else a.refused(h)
@@ -113,6 +113,8 @@ export class Input {
       const X = -mx * c - my * s, Z = mx * s - my * c
       h.x = clamp(h.x - X / l * v * dt, 2, 125); h.y = clamp(h.y + Z / l * v * dt, 2, 202)
     }
+    // Pressed a step short of the dam and walked on to it: the spade bites when it gets there.
+    if (this.steer && this.holding && !h.down && h.tool !== 2 && (mx || my) && a.diggable(h)) h.down = true
     if (this.steer) { const [x, y] = a.view.project(h.x, h.y, a.view.ground(h.x, h.y)), W = innerWidth, H = innerHeight, m = .2; const ox = x < W * m ? x - W * m : x > W * (1 - m) ? x - W * (1 - m) : 0, oy = y < H * m ? y - H * m : y > H * .74 ? y - H * .74 : 0; if (ox || oy) cam.pan(-ox * dt * 3, -oy * dt * 3) }
   }
 }

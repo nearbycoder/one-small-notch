@@ -70,8 +70,6 @@ async function stroke(x0, y0, x1, y1, secs = .6) {
     if (how === 'mouse') await pg.mouse.up(); else await finger('touchEnd', [])
   } else {
     await steer(x0, y0); if (how === 'pad') await hold([0, 0], true); else await pg.keyboard.down('Space'); await run(1 / 15)
-    // The keys may have to be pressed again once the spade is over something it can dig.
-    for (let k = 0; k < 3; k++) { if (await pg.evaluate(() => notch.hand.down)) break; if (how === 'pad') { await hold([0, 0], false); await run(1 / 15); await steer(x0 + (x1 - x0) * (k + 1) / 5, y0 + (y1 - y0) * (k + 1) / 5, .8, 2); await hold([0, 0], true) } else { await pg.keyboard.up('Space'); await steer(x0 + (x1 - x0) * (k + 1) / 5, y0 + (y1 - y0) * (k + 1) / 5, .8, 2); await pg.keyboard.down('Space') } await run(1 / 15) }
     await steer(x1, y1, 1.6, 2.5); if (how === 'pad') await hold([0, 0], false); else await pg.keyboard.up('Space'); await run(1 / 15)
   }
 }
@@ -112,7 +110,7 @@ async function buy(i) {
       const [x, y, l, tp, rt, bt] = s; if (x > l + 30 && x < rt - 30 && y > tp + 30 && y < bt - 30) { if (how === 'mouse') await pg.mouse.click(x, y); else { await finger('touchStart', [[x, y]]); await finger('touchEnd', []); await real(60) } break }
       const cx = (l + rt) / 2, cy = (tp + bt) / 2, dx = Math.max(-(rt - l) * .4, Math.min((rt - l) * .4, cx - x)), dy = Math.max(-(bt - tp) * .35, Math.min((bt - tp) * .35, cy - y))
       if (how === 'mouse') { await pg.mouse.move(cx - dx / 2, cy - dy / 2); await pg.mouse.down(); await pg.mouse.move(cx, cy, {steps: 2}); await pg.mouse.move(cx + dx / 2, cy + dy / 2, {steps: 2}); await pg.mouse.up() } else { await finger('touchStart', [[cx - dx / 2, cy - dy / 2]]); await finger('touchMove', [[cx, cy]]); await finger('touchMove', [[cx + dx / 2, cy + dy / 2]]); await finger('touchEnd', []) }
-      await real(20)
+      await real(how === 'touch' ? 150 : 20)
     }
     for (let k = 0; k < 40 && await pg.evaluate(() => notch.ui.map.pick) !== i; k++) await real(50)
     await real(20); await hit('#buybtn:not(:disabled)')
@@ -138,6 +136,8 @@ async function gates(w) { for (const l of w.lips.map((l, i) => ({...l, i}))) if 
 const seen = {}, spots = {}; let want = 255
 const score = (i, g) => { const u = U[i]; let v = 1; if (i === want) return 40; if (g === 5 && u.key === 'WHEEL' || g === 14 && u.key === 'GATE' || g === 12 && u.key === 'BUCKET' || g === 13 && u.key === 'PODS' || g === 10 && u.key === 'SIPHON' || g === 23 && u.key === 'SIPHON' || g === 20 && u.key === 'DITCH' || g === 21 && u.key === 'BARROW') v = 40; if (/SLOT|FLOW|CREST|NOD|REMEMBER/.test(u.key)) v = 3; return v }
 await shot('title'); if (how === 'key' || how === 'pad') { await focus('#titlebtns .btn'); await press('Enter') } else await hit('#titlebtns .btn'); await real(200); await run(2); await shot('start')
+// FROM=last skips to the evening before the last flood.
+if (process.env.FROM === 'last') await pg.evaluate(() => { const b = notch.sim.w.book; b.opened = 4; b.task.fill(9); b.life_marks = b.marks = 1e9; b.told.fill(0xffffffff); notch.queue.length = 0; for (const i of [0, 1, 2, 11, 12, 31, 41, 53]) b.rank[i] = 1; notch.sim.wake(); notch.travel(3) })
 let was = '', stuck = 0, wall = Date.now()
 while (t < minutes * 60) {
   let w = await look()
@@ -164,7 +164,7 @@ while (t < minutes * 60) {
   // Spend. The goal card and the button by the map both name what the goal needs.
   want = await pg.evaluate(() => notch.sim.call('wanted') < 255 ? notch.sim.call('next') : 255)
   if (w.mapbtn && w.mode === 0) {
-    let n = 0; for (; n < 5; n++) { const can = w.gate.map((v, i) => i).filter(i => w.gate[i] && w.price[i] <= (i >= C.OLD_WAYS ? w.memory : w.marks) && !(U[i].key === 'TORRENT' && how !== 'mouse' && how !== 'pad') && !(U[i].key === 'PATIENCE' && (how === 'mouse' || how === 'pad'))); if (!can.length) break; const i = can.reduce((m, i) => score(i, g) / w.price[i] ** .8 > score(m, g) / w.price[m] ** .8 ? i : m); if (!await buy(i)) { note('buy failed: ' + U[i].name); log('state', await pg.evaluate(() => [notch.ui.map.pick, notch.ui.map.moved, document.activeElement?.id, notch.sim.w.book.marks, document.getElementById('buybtn')?.textContent].join(' '))); await shot('fail'); break } if (!seen[i]) { seen[i] = 1; log('bought', U[i].name) } w = await look() }
+    let n = 0; for (; n < 5; n++) { if (want < 255 && w.price[want] > w.marks && w.price[want] < w.marks * 6) break; const can = w.gate.map((v, i) => i).filter(i => w.gate[i] && w.price[i] <= (i >= C.OLD_WAYS ? w.memory : w.marks) && !(U[i].key === 'TORRENT' && how !== 'mouse' && how !== 'pad') && !(U[i].key === 'PATIENCE' && (how === 'mouse' || how === 'pad'))); if (!can.length) break; const i = can.reduce((m, i) => score(i, g) / w.price[i] ** .8 > score(m, g) / w.price[m] ** .8 ? i : m); if (!await buy(i)) { note('buy failed: ' + U[i].name); log('state', await pg.evaluate(() => [notch.ui.map.pick, notch.ui.map.moved, document.activeElement?.id, notch.sim.w.book.marks, document.getElementById('buybtn')?.textContent].join(' '))); await shot('fail'); break } if (!seen[i]) { seen[i] = 1; log('bought', U[i].name) } w = await look() }
     if (n && Object.keys(seen).length % 12 === 0) await shot('map')
     if (w.map) { await press2(); w = await look() }
     if (n) await build(w)
@@ -175,8 +175,11 @@ async function press2() { if (how === 'key' || how === 'pad') await press('Escap
 // ---- The last flood ----
 let w = await look()
 if (w.task[3] >= EACH) {
-  await clear(); await travel(0); await run(3); await tool(0); log('finale'); await shot('before')
-  for (let k = 0; k < 12; k++) { w = await look(); if (w.mode === 1 && w.flood.on || w.stage > 0) break; await stroke(66 + k % 3 * 2, 12, 66 + k % 3 * 2, 27, 1.2); await run(1.5) }
+  await clear(); await travel(0); await run(10); await tool(0); log('finale'); await shot('before')
+  for (let k = 0; k < 12; k++) { w = await look(); if (w.stage > 0) break; if (how === 'mouse' || how === 'touch') await stroke(82 + k % 3 * 2, 29, 82 + k % 3 * 2, 13, 1.2)
+    // What the hint says: down, and hold the button.
+    else if (how === 'pad') { await hold([0, k % 2 ? -1 : 1], true); await run(2); await hold([0, 0], false) } else { const a = k % 2 ? 'ArrowUp' : 'ArrowDown'; await pg.keyboard.down(a); await pg.keyboard.down('Space'); await run(2); await pg.keyboard.up('Space'); await pg.keyboard.up(a) }
+     await run(1.5) }
   let k = 0, st = -1; while ((w = await look()).mode === 1 && k++ < 400) { if (w.stage !== st) { st = w.stage; log('stage', st); await run(6); await shot('stage' + st) } await run(1.5) }
   log('mode', w.mode, 'won', w.won); await run(10); await shot('sea'); for (let i = 0; i < 8; i++) { await run(8); await real(400) } await shot('credits')
   log(await pg.evaluate(() => document.body.innerText.slice(-300).replace(/\n+/g, ' / ')))
