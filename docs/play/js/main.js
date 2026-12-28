@@ -82,7 +82,7 @@ class App {
     return this.touchable(p) != null && w.rigs[this.touchable(p)].kind === 4
   }
   /** Close enough to a dam that a drag means the spade, not the view. */
-  nearDam(p) { const w = this.sim.w; if (w.mode === 1 || this.ending) return p.y < 44; for (let i = 0; i < 4; i++) { const s = w.springs[i]; if (s.pool > 23) continue; const q = w.land.pools[s.pool]; if (Math.abs(p.x - q.x) > q.rx + 8) continue; const y = this.sim.call('crest', i, p.x); if (y > 0 && p.y > y - 13 && p.y < y + 9) return true } return false }
+  nearDam(p) { const w = this.sim.w; if (w.mode === 1 || this.ending) return p.y < 44; if (!w.book.floods && w.mode === 0) return true; for (let i = 0; i < 4; i++) { const s = w.springs[i]; if (s.pool > 23) continue; const q = w.land.pools[s.pool]; if (Math.abs(p.x - q.x) > q.rx + 8) continue; const y = this.sim.call('crest', i, p.x); if (y > 0 && p.y > Math.min(y - 13, q.y - q.ry - 5) && p.y < y + 9) return true } return false }
   onDam(p) { const k = this.kindAt(p); return k === C.EARTH || k === C.BANK && (this.ending || this.sim.w.mode === 1) }
   touchable(p) { const w = this.sim.w; let best = null, low = this.hand.tool === 2 ? 40 : 16; if (w.mode === 1 || w.mode === 3) return null; for (let i = 0; i < w.land.lip_count; i++) { const l = w.land.lips[i], k = w.rigs[i].kind; if (!k && this.hand.tool !== 2) continue; const d = (l.x - p.x) ** 2 + (l.y - p.y) ** 2; if (d < low) { low = d; best = i } } return best }
   /** The machine or empty ring drawn nearest to a finger. What's drawn is what can be touched, however worn the ground under it is. */
