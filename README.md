@@ -53,11 +53,12 @@ npm run serve          # then open the address it prints
 
 ```sh
 bash tools/build.sh check                     # blood test, check and lint
-npm test                                      # shaders, saves, story, builds and a quick look at pace (minutes)
+npm test                                      # shaders, saves, story, builds, layout and a quick look at pace (minutes)
 npm run pace                                  # eleven simulated campaigns and the weak spot: never 15 minutes without something new
 node tests/upgrades.mjs                       # buys all 96 and measures what each one does
 node tests/campaign.mjs torrent 5 all         # one simulated player, start to credits
 node tests/hands.mjs mouse 1280x720 40        # real browser, real input events; prints its seed, SEED=n plays it again
+node tests/layout.mjs firefox                 # everything open at 21 sizes: nothing may lie over anything else
 node tests/pages.mjs chromium 390x844         # every page and menu: labels, targets, text size, frame times
 DRIVER=gl node tools/trailer/film.mjs OUT --still dry look  # the same scenes on another graphics driver, for tests/drivers.py
 ```
