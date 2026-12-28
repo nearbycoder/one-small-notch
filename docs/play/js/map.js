@@ -68,7 +68,7 @@ export class MapSheet {
     this.nodes = upgrades.map((u, i) => {
       const n = el('button', 'node', `<span class="bowl"><i></i>${iconOf(u.key)}</span><span class="tag"></span>`)
       n.dataset.id = i
-      n.onclick = () => { if (this.moved > 8) return; const again = this.pick === i && this.app.input.kind !== 'mouse'; if (this.pick !== i || this.app.input.kind !== 'touch') this.choose(i); if (again && this.app.input.kind !== 'touch') this.buy() }
+      n.onclick = e => { if (this.moved > 8 || this.lifted && e.detail) return; const again = this.pick === i && this.app.input.kind !== 'mouse'; if (this.pick !== i || this.app.input.kind !== 'touch') this.choose(i); if (again && this.app.input.kind !== 'touch') this.buy() }
       n.ondblclick = () => this.buy()
       n.onfocus = () => { if (this.app.input.kind !== 'touch' && this.app.input.kind !== 'mouse') this.choose(i) }
       plane.append(n); return n
@@ -90,7 +90,7 @@ export class MapSheet {
   }
   drag() {
     const w = this.wrap, pts = new Map(); this.moved = 0
-    w.onpointerdown = e => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) this.moved = 0 }
+    w.onpointerdown = e => { this.lifted = false; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) this.moved = 0 }
     w.onpointermove = e => {
       const p = pts.get(e.pointerId); if (!p) return
       const dx = e.clientX - p[0], dy = e.clientY - p[1]
@@ -100,8 +100,8 @@ export class MapSheet {
       this.place()
     }
     w.onpointercancel = e => pts.delete(e.pointerId)
-    // A still finger chooses as it lifts. Browsers sometimes leave out the click that should follow.
-    w.onpointerup = e => { const n = e.pointerType === 'touch' && pts.size === 1 && pts.has(e.pointerId) && this.moved <= 8 && e.target.closest?.('.node'); pts.delete(e.pointerId); if (n && !n.disabled && this.pick !== +n.dataset.id) this.choose(+n.dataset.id) }
+    // A still finger chooses as it lifts. The click that follows is ignored: by then the map may have moved something else under it.
+    w.onpointerup = e => { const n = e.pointerType === 'touch' && pts.size === 1 && pts.has(e.pointerId) && this.moved <= 8 && e.target.closest?.('.node'); pts.delete(e.pointerId); if (n && !n.disabled) { this.lifted = true; if (this.pick !== +n.dataset.id) this.choose(+n.dataset.id) } }
     w.onwheel = e => { e.preventDefault(); if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaX) < 1) this.zoom(Math.exp(-e.deltaY * .0012), e.clientX, e.clientY); else { this.view.x -= e.deltaX || e.deltaY; this.view.y -= e.deltaX ? e.deltaY : 0 } this.place() }
   }
   zoom(f, cx, cy) { const r = this.wrap.getBoundingClientRect(), v = this.view, k = Math.min(1.5, Math.max(.8, v.k * f)), x = cx - r.left, y = cy - r.top; v.x = x - (x - v.x) * k / v.k; v.y = y - (y - v.y) * k / v.k; v.k = k; this.place() }

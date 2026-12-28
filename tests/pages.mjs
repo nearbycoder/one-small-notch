@@ -34,6 +34,18 @@ await pg.evaluate(async () => { const {constants: C, upgrades: U} = await import
 for (const [name, f] of [['map', 'map.open()'], ['menu', 'menu()'], ['settings', 'settings()'], ['help', 'help()'], ['record', 'record()'], ['saves', 'saves()'], ['dry', 'dry()'], ['valleys', 'valleys()'], ['credits', 'credits()']]) {
   await pg.evaluate(f => eval('notch.ui.' + f), f); await check(name); await pg.evaluate(() => { for (let i = 0; i < 6 && notch.ui.busy; i++) notch.ui.map.isOpen ? notch.ui.map.close?.() : notch.ui.close(); if (notch.ui.busy) notch.ui.close() })
 }
+// On a slow phone the map can move before the browser's click arrives. No glide at all is the worst case: what was under the finger must stay chosen.
+if (phone && engine !== 'firefox') {
+  await pg.evaluate(() => { const s = document.createElement('style'); s.id = 'noglide'; s.textContent = '#mapplane { transition: none !important }'; document.head.append(s); notch.ui.map.open() }); await pg.waitForTimeout(500); let n = 0, wrong = 0
+  for (let k = 0; k < 160 && n < 24; k++) {
+    await pg.evaluate(k => { const m = notch.ui.map, v = m.nodes.map((q, i) => i).filter(i => !m.nodes[i].hidden && !m.nodes[i].disabled); m.choose(v[k * 5 % v.length], true) }, k); await pg.waitForTimeout(60)
+    const s = await pg.evaluate(k => { const m = notch.ui.map, w = m.wrap.getBoundingClientRect(), v = m.nodes.map((q, i) => { const r = q.getBoundingClientRect(); return [i, r.left + r.width / 2, r.top + 34, q] }).filter(([i, x, y, q]) => i !== m.pick && !q.hidden && !q.disabled && (x < w.left + 75 || x > w.right - 75) && document.elementFromPoint(x, y)?.closest('.node') === q); return v.length ? v[k % v.length].slice(0, 3) : null }, k)
+    if (!s) continue
+    await pg.touchscreen.tap(s[1], s[2]); await pg.waitForTimeout(80); n++; if (await pg.evaluate(() => notch.ui.map.pick) !== s[0]) wrong++
+  }
+  if (wrong || !n) fail('map taps', `${wrong} of ${n} chose something else`); else console.log(`ok   ${n} taps at the edge of the map`)
+  await pg.evaluate(() => { document.getElementById('noglide').remove(); while (notch.ui.busy) notch.ui.close() })
+}
 // A machine really goes down when you press a ring and then a choice, with a finger or a mouse.
 { const press = (x, y) => phone && engine !== 'firefox' ? pg.touchscreen.tap(x, y) : pg.mouse.click(x, y), count = () => pg.evaluate(() => notch.sim.w.rigs.filter(r => r.kind).length)
   await pg.click('.tool[data-t="3"]'); await pg.waitForTimeout(700); const was = await count()

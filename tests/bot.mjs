@@ -175,7 +175,7 @@ export class Middling extends Bot {
   shop() {
     const g = this.g, b = this.b, t = this.goal(), want = g.call('wanted') < 255 ? g.call('next') : 255, cost = i => g.call('price', i)
     const score = i => (i === want || {5: 'WHEEL', 14: 'GATE', 12: 'BUCKET', 13: 'PODS', 10: 'SIPHON', 23: 'SIPHON', 20: 'DITCH', 21: 'BARROW'}[t] === U[i].key ? 40 : /SLOT|FLOW|CREST|NOD|REMEMBER/.test(U[i].key) ? 3 : 1) / cost(i) ** .8
-    let n = 0; for (; n < 5; n++) { if (want < 255 && cost(want) > b.marks && cost(want) < b.marks * 6) break; const can = this.open().filter(i => cost(i) <= (i >= C.OLD_WAYS ? b.memory : b.marks)); if (!can.length) break; this.take(can.reduce((m, i) => score(i) > score(m) ? i : m)) }
+    let n = 0; for (; n < 30; n++) { const saving = n >= 5 || want < 255 && cost(want) > b.marks && cost(want) < b.marks * 6, can = this.open().filter(i => cost(i) <= (i >= C.OLD_WAYS ? b.memory : b.marks * (saving ? .1 : 1))); if (!can.length) break; this.take(can.reduce((m, i) => score(i) > score(m) ? i : m)) }
     if (n) this.machines(); return n
   }
   machines() {
@@ -187,6 +187,8 @@ export class Middling extends Bot {
   roam() {
     const b = this.b, g = this.g, go = () => { const r = Array.from(b.task).findIndex((q, i) => i < b.opened && q < TASKS); if (r >= 0 && r !== b.reach) { g.call('travel', r); this.note('travel', r); this.machines() } }
     if (this.task() < 0) return go()
+    // The card says so when the goal's upgrade is more than half paid for.
+    const want = g.call('wanted') < 255 ? g.call('next') : 255; if (want < 255 && b.marks > g.call('price', want) / 2) return
     if (g.call('can_dry') && (this.goal() === 22 || g.call('lesson') >= Math.max(9, b.memory_total * .8))) { const l = g.call('lesson'); g.call('dry', 0); this.note('dry', l); this.menu += 25; for (let q = 0; q < 4; q++) { const c = this.open().filter(i => i >= C.OLD_WAYS && g.call('price', i) <= b.memory); if (!c.length) break; this.take(c[0]) } go() }
   }
 }
