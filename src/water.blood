@@ -33,6 +33,8 @@ pub struct Worked {
     // Fast water, and new ground laid down.
     rush: f32 = 0.0
     laid: f32 = 0.0
+    // Mud let go on rich ground, whether or not it builds.
+    settled: f32 = 0.0
 }
 
 /// Find how much of each row has anything moving in it. Everything outside
@@ -287,7 +289,10 @@ pub fn work_ground(mut l: Land, n: Nature, rich_pay: f32, garden: f32, open: [u3
                 let fall = mud * least(1.0, DT * (0.25 + 1.1 / (1.0 + v * 3.0)))
                 l.mud[i] = mud - fall
                 if kind != EARTH && kind != BANK {
-                    if n.rich > 0.0 { l.rich[i] = least(1.0, r + fall * 2.6) }
+                    if n.rich > 0.0 {
+                        l.rich[i] = least(1.0, r + fall * 2.6)
+                        done.settled += fall
+                    }
                     if n.build > 0.0 && kind != STONE {
                         let room = l.pools[p].level - 0.12 - l.ground[i]
                         let lay = least(fall * n.build, most(0.0, room))

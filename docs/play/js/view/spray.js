@@ -9,8 +9,8 @@ const V = `in vec3 position;in vec4 aLook;in vec3 aTint;uniform mat4 projectionM
 void main(){vPos=position;vL=aLook;vC=aTint;vec4 p=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(aLook.x*projectionMatrix[1][1]*uRes.y*.5/-p.z,180.);}`
 const F = `in vec4 vL;in vec3 vC;in vec3 vPos;layout(location=0) out vec4 o0;${LIGHT}
 void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;float a=vL.y;vec3 c;
- if(vL.z<.5){vec3 n=vec3(q.x,-q.y,sqrt(1.-r));float s=pow(max(0.,dot(n,normalize(vec3(-.5,.7,.5)))),8.);c=mix(vec3(.55,.86,.84),vec3(1.),.5+.5*n.y)*(uSunCol*.30+ambient(vec3(0.,1.,0.))*.5)+s*1.6;a*=1.-smoothstep(.6,1.,r);}
- else if(vL.z<1.5){c=vC*(uSunCol*.42*(.6-.4*q.y)+ambient(vec3(0.,1.,0.))*.7);a*=smoothstep(1.,.7,r);}
+ if(vL.z<.5){vec3 n=vec3(q.x,-q.y,sqrt(max(0.,1.-r)));float s=spow(max(0.,dot(n,unit(vec3(-.5,.7,.5)))),8.);c=mix(vec3(.55,.86,.84),vec3(1.),.5+.5*n.y)*(uSunCol*.30+ambient(vec3(0.,1.,0.))*.5)+s*1.6;a*=1.-smoothstep(.6,1.,r);}
+ else if(vL.z<1.5){c=vC*(uSunCol*.42*(.6-.4*q.y)+ambient(vec3(0.,1.,0.))*.7);a*=(1.-smoothstep(.7,1.,r));}
  else if(vL.z<2.5){c=vC*(uSunCol*.33+ambient(vec3(0.,1.,0.))*.6);float w=.62+.38*sin(q.x*5.+vPos.x*3.)*sin(q.y*4.+vPos.z*3.);a*=(1.-r)*(1.-r)*w;}
  else{float w=max(0.,1.-abs(q.x*q.y)*22.-r*.7)+exp(-r*9.);c=vC*3.2;a*=clamp(w,0.,1.);}
  o0=vec4(haze(c,vPos),a);}`

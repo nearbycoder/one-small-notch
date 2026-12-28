@@ -27,4 +27,18 @@ await suite('story', {
     const o = await bench(); o.b.won = 1; o.g.call('valley', trials[0].seed, 0, 4)
     for (const [n, s, kept] of [[1, 0, 0], [4, 2, 2], [2, 1, 2], [5, 3, 3]]) { o.w.last.basins = n; assert.equal(o.g.call('judge'), s); assert.equal(o.b.stars[0], kept) }
   },
+  async 'a task that needs an upgrade points to it'() {
+    let n = 0
+    for (let k = 0; k < tasks.length; k++) {
+      const o = await bench(), r = Math.floor(k / EACH); o.b.life_marks = 1e12; o.b.opened = r + 1; if (r) o.g.call('travel', r); o.b.task[r] = k % EACH; const want = o.g.call('wanted'); if (want === 255) continue
+      n++; let steps = 0; while (o.g.call('wanted') < 255) { const next = o.g.call('next'); assert.ok(next < 255 && o.g.call('gate', next) === 0, `task ${k} leads nowhere`); o.b.rank[next]++; assert.ok(++steps < 8, `task ${k} goes round in circles`) }
+      assert.ok(o.b.rank[want] > 0)
+    }
+    assert.equal(n, 9); return n + ' of them'
+  },
+  async 'rich silt is enough to lay silt down'() {
+    const o = await bench({own: {RICH: 1, LOOSE: 1}}); o.b.opened = 2; o.g.call('travel', 1); o.b.task[1] = 6; let f = 0
+    while (o.b.task[1] === 6 && f < 12) { notch(o.g, 0, o.w.land.pools[0].x, 1); o.run(120); f++ }
+    assert.equal(o.b.task[1], 7); return f + ' floods'
+  },
 })

@@ -26,6 +26,8 @@ pub const GOAL_YEARS: u32 = 22
 pub const GOAL_LIFT: u32 = 23
 pub const GOAL_PAY: u32 = 24
 pub const GOAL_HOLD: u32 = 25
+pub const GOAL_EARN: u32 = 26
+pub const GOAL_CROSS: u32 = 27
 
 @derive(Copy)
 pub struct Task {
@@ -69,11 +71,11 @@ pub const TASKS: [Task; 36] = [
     Task { goal: 13, need: 50.0, pay: 25000.0 },
     Task { goal: 25, need: 60.0, pay: 27000.0 },
     Task { goal: 15, need: 9.0, pay: 30000.0 },
-    Task { goal: 24, need: 1500000000.0, pay: 33000.0 },
+    Task { goal: 26, need: 2000000000.0, pay: 33000.0 },
     Task { goal: 8, need: 60.0, pay: 35000.0 },
     Task { goal: 7, need: 0.75, pay: 40000.0 },
     Task { goal: 9, need: 10.0, pay: 45000.0 },
-    Task { goal: 6, need: 20000.0, pay: 50000.0 }
+    Task { goal: 27, need: 3.0, pay: 50000.0 }
 ]
 pub const TASKS_EACH: u32 = 9
 
@@ -81,6 +83,15 @@ pub fn task_now(w: World) -> u64 {
     let r = w.book.reach
     if w.mode != 0 || w.book.task[r.to_u64()] >= TASKS_EACH { return 99 }
     (r * TASKS_EACH + w.book.task[r.to_u64()]).to_u64()
+}
+
+/// The upgrade the current task can't be done without, if it isn't owned yet.
+pub fn wanted(w: World) -> u64 {
+    let t = task_now(w)
+    if t == 99 { return UPGRADES }
+    let g = TASKS[t].goal
+    let id = if g == GOAL_DITCH { DITCH } else if g == GOAL_BANKED { BARROW } else if g == GOAL_GATE { GATE } else if g == GOAL_TIP { BUCKET } else if g == GOAL_SILT { RICH } else if g == GOAL_GARDEN || g == GOAL_LIFT { SIPHON } else if g == GOAL_SPROUT { PODS } else { return UPGRADES }
+    if w.book.rank[id] > 0 { UPGRADES } else { id }
 }
 
 /// Count toward the current task.

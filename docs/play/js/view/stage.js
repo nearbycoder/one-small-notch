@@ -32,7 +32,7 @@ void main(){vec3 c=texture(t,vUv).rgb;
  c*=1.-uFade;
  c=aces(c*.80);
  vec2 q=vUv-.5;c*=1.-dot(q,q)*.38;
- c=pow(c,vec3(1./2.2));c=mix(vec3(luma(c)),c,1.13);
+ c=spow(c,vec3(1./2.2));c=mix(vec3(luma(c)),c,1.13);
  c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;
  o=vec4(c,1.);}`
 

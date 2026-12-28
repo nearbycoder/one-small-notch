@@ -25,7 +25,7 @@ void main(){vec4 p=vec4(position,1.);vec3 n=normal;vO=position;vC=color;
 #ifdef LEAFY
  float bend=max(0.,position.y-.4)*.045;w.xz+=vec2(sin(uTime*1.3+w.x*.35+w.z*.2),cos(uTime*1.07+w.z*.4))*bend+sin(uTime*4.1+position.x*9.+position.z*7.)*bend*.35;
 #endif
- vPos=w.xyz;vN=normalize(mat3(m)*n);gl_Position=projectionMatrix*viewMatrix*w;}`
+ vPos=w.xyz;vN=unit(mat3(m)*n);gl_Position=projectionMatrix*viewMatrix*w;}`
 const FRAG = `
 in vec3 vPos;in vec3 vN;in vec4 vC;in vec3 vO;layout(location=0) out vec4 o0;
 #ifdef INST
@@ -33,31 +33,31 @@ in vec4 vT;
 #endif
 uniform sampler2D tClay;uniform float uGlow;uniform float uWet;uniform float uFill;
 ${LIGHT}
-void main(){vec3 n=normalize(vN);vec3 c=vC.rgb*vC.rgb;int f=int(vC.a*255./16.+.5);if(!gl_FrontFacing&&f!=11)n=-n;
+void main(){vec3 n=unit(vN);vec3 c=vC.rgb*vC.rgb;int f=int(vC.a*255./16.+.5);if(!gl_FrontFacing&&f!=11)n=-n;
 #ifdef INST
  c*=vT.rgb;
 #endif
  vec3 an=abs(n);vec2 u=an.y>an.x&&an.y>an.z?vO.xz:(an.x>an.z?vO.zy:vO.xy);
- vec4 t=texture(tClay,u*1.7),s=texture(tClay,u*.45+.3);float rough=.8,f0=.035;vec2 d=(t.rg*2.-1.)*.35;vec3 v=normalize(uEye-vPos);float sheen=0.,wrap=0.;
+ vec4 t=texture(tClay,u*1.7),s=texture(tClay,u*.45+.3);float rough=.8,f0=.035;vec2 d=(t.rg*2.-1.)*.35;vec3 v=unit(uEye-vPos);float sheen=0.,wrap=0.;
  if(f==1){vec4 g=texture(tClay,vec2(u.x*3.1,u.y*.32));c*=.72+.5*g.a;d=(g.rg*2.-1.)*.5;rough=.74;}
  else if(f==2){rough=.36+.3*t.a;f0=.5;c*=.75+.5*s.a;d*=.6;c=mix(c,vec3(.22,.075,.022),smoothstep(.52,.72,s.a)*.55);}
  else if(f==3){vec4 g=texture(tClay,vec2(u.x*4.3,u.y*1.1));d=(g.rg*2.-1.)*.55;c*=.8+.4*g.a;rough=.88;sheen=.5;}
  else if(f==4){float w=sin(u.x*520.)*sin(u.y*520.);c*=.93+.09*w;c*=.86+.28*s.a;rough=.94;sheen=.35;}
- else if(f==5){float r=length(vO.xz+vec2(0.,.02)),a=atan(vO.z+.02,vO.x);float w=sin(a*92.+floor(r*52.)*3.14)*.5+.5;c*=.70+.46*w;d=vec2(cos(a*92.+floor(r*52.)*3.14)*.42,sin(r*326.)*.3);rough=.72;sheen=.2;wrap=.35;}
+ else if(f==5){float r=length(vO.xz+vec2(0.,.02)),a=atan(vO.z+.02,vO.x+1e-5);float w=sin(a*92.+floor(r*52.)*3.14)*.5+.5;c*=.70+.46*w;d=vec2(cos(a*92.+floor(r*52.)*3.14)*.42,sin(r*326.)*.3);rough=.72;sheen=.2;wrap=.35;}
  else if(f==6){rough=.52;wrap=.4;d*=.25;}
  else if(f==7){d*=1.7;c*=.7+.55*s.a;c*=1.-t.b*.4;rough=.9;}
  else if(f==11){rough=.62;wrap=.75;c*=.78+.4*s.a;d*=.4;}
  else if(f==9){rough=.12;f0=.05;d=vec2(0);}
  else if(f==10){rough=.55;c*=.75+.45*s.a;d*=.7;}
  if(f==8){o0=vec4(haze(c*uGlow,vPos),1.);return;}
- vec3 tx=normalize(cross(n,vec3(.31,.9,.29))),ty=cross(n,tx);n=normalize(n+tx*d.x*.55+ty*d.y*.55);
+ vec3 tx=unit(cross(n,vec3(.31,.9,.29))),ty=cross(n,tx);n=unit(n+tx*d.x*.55+ty*d.y*.55);
  c*=mix(1.,.62,uWet);rough=mix(rough,.35,uWet*.8);
  float sh=shade(vPos,n);vec3 col=lit(c,n,v,rough,f0,sh,1.);
  // Light that leaks through skin and straw, fuzz that catches it at the edge.
  col+=c*uSunCol*wrap*(.25+.75*sh)*smoothstep(-.7,.4,dot(n,uSun))*(1.-max(dot(n,uSun),0.))*.55*vec3(1.,.62,.42);
- float rim=pow(1.-max(dot(n,v),0.),3.);col+=(c+.04)*rim*(sheen*1.7+.35)*(uSkyLow*.45+uSunCol*.22*sh);
+ float rim=spow(1.-max(dot(n,v),0.),3.);col+=(c+.04)*rim*(sheen*1.7+.35)*(uSkyLow*.45+uSunCol*.22*sh);
  // A reflector held just beside the lens, for people we want to see.
- if(uFill>0.)col+=c*uFill*(.35+.65*max(0.,dot(n,normalize(v+vec3(0.,.15,0.)))))*vec3(1.25,.98,.80);
+ if(uFill>0.)col+=c*uFill*(.35+.65*max(0.,dot(n,unit(v+vec3(0.,.15,0.)))))*vec3(1.25,.98,.80);
  o0=vec4(haze(col,vPos),1.);}`
 const CAST = `layout(location=0) out vec4 o0;void main(){o0=vec4(1.);}`
 

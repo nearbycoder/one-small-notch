@@ -13,8 +13,8 @@ float vn(vec2 p,float per){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 float fbm(vec2 p,float per){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p,per);p*=2.;per*=2.;a*=.5;}return s;}
 vec3 voro(vec2 p,float per){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;vec2 id=vec2(0);
  vec2 mr,mg;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y);vec2 o=h22(mod(i+g,per));vec2 r=g+o*.86-f;float d=dot(r,r);if(d<a){a=d;mr=r;mg=g;id=mod(i+g,per);}}
- for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=mg+vec2(x,y);vec2 o=h22(mod(i+g,per));vec2 r=g+o*.86-f;if(dot(mr-r,mr-r)>1e-5)b=min(b,dot(.5*(mr+r),normalize(r-mr)));}
- return vec3(sqrt(a),b,h21(id+7.));}
+ for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=mg+vec2(x,y);vec2 o=h22(mod(i+g,per));vec2 r=g+o*.86-f;if(dot(mr-r,mr-r)>1e-5)b=min(b,dot(.5*(mr+r),unit(r-mr)));}
+ return vec3(sqrt(max(a,0.)),b,h21(id+7.));}
 `
 // Height field access. Everything is smoothed by the same quadratic B-spline,
 // so ground and water stay consistent with each other.
@@ -40,19 +40,24 @@ float shade(vec3 p,vec3 n){vec4 q=uShadow*vec4(p+n*.09,1.);vec3 c=q.xyz/q.w*.5+.
  return texture(tShadow,vec3(c.xy,c.z-.0009));
  #endif
 }
-vec3 skyc(vec3 d){float h=max(d.y,0.);vec3 c=mix(uSkyLow,uSkyTop,pow(clamp(h*1.35,0.,1.),.55));
- float s=max(dot(d,uSun),0.);c+=uSunCol*(pow(s,6.)*.05+pow(s,60.)*.12);return c;}
+vec3 skyc(vec3 d){float h=max(d.y,0.);vec3 c=mix(uSkyLow,uSkyTop,spow(clamp(h*1.35,0.,1.),.55));
+ float s=max(dot(d,uSun),0.);c+=uSunCol*(spow(s,6.)*.05+spow(s,60.)*.12);return c;}
 vec3 ambient(vec3 n){float u=n.y*.5+.5;return mix(uBounce,mix(uSkyLow,uSkyTop,.55)*.72,u*u*(3.-2.*u));}
 vec3 lit(vec3 alb,vec3 n,vec3 v,float rough,float f0,float sh,float ao){
- float nl=max(dot(n,uSun),0.);vec3 h=normalize(v+uSun);float nh=max(dot(n,h),0.),nv=max(dot(n,v),.02),vh=max(dot(v,h),0.);
+ float nl=max(dot(n,uSun),0.);vec3 h=unit(v+uSun);float nh=max(dot(n,h),0.),nv=max(dot(n,v),.02),vh=max(dot(v,h),0.);
  float a=rough*rough,a2=a*a;float d=nh*nh*(a2-1.)+1.;float D=a2/(3.1416*d*d);float k=(rough+1.)*(rough+1.)/8.;
- float G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.);float F=f0+(1.-f0)*pow(1.-vh,5.);
- vec3 amb=ambient(n)*ao;float fr=f0+(max(1.-rough,f0)-f0)*pow(1.-nv,5.);
+ float G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)*4.);float F=f0+(1.-f0)*spow(1.-vh,5.);
+ vec3 amb=ambient(n)*ao;float fr=f0+(max(1.-rough,f0)-f0)*spow(1.-nv,5.);
  return alb*(uSunCol*nl*sh+amb)+uSunCol*nl*sh*D*G*F+skyc(reflect(-v,n))*fr*ao*.8;}
-vec3 haze(vec3 c,vec3 p){vec3 d=p-uEye;float l=length(d);d/=l;float f=1.-exp(-pow(l*uHaze,1.6));
- f*=mix(1.,.55,clamp((p.y-20.)/40.,0.,1.));float s=pow(max(dot(d,uSun),0.),5.);return mix(c,uFog+uSunCol*s*.12,f);}
+vec3 haze(vec3 c,vec3 p){vec3 d=p-uEye;float l=max(length(d),1e-4);d/=l;float f=1.-exp(-spow(l*uHaze,1.6));
+ f*=mix(1.,.55,clamp((p.y-20.)/40.,0.,1.));float s=spow(max(dot(d,uSun),0.),5.);return mix(c,uFog+uSunCol*s*.12,f);}
 `
-export const HEAD = `precision highp float;precision highp int;precision highp sampler2DShadow;
+// GLSL leaves pow of a negative and normalize of nothing undefined, and drivers differ. Shaders here call these instead.
+export const HEAD = `precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;
+float spow(float b,float e){return pow(max(b,0.),e);}
+vec3 spow(vec3 b,vec3 e){return pow(max(b,vec3(0)),e);}
+vec3 unit(vec3 v){float l=dot(v,v);return l>1e-14?v*inversesqrt(l):vec3(0.,1.,0.);}
+vec2 unit(vec2 v){float l=dot(v,v);return l>1e-14?v*inversesqrt(l):vec2(1.,0.);}
 `
 import {BufferGeometry, BufferAttribute} from '../../lib/three.js'
 /** One triangle that covers the screen. FULL places it by vertex number. */

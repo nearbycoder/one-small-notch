@@ -59,11 +59,11 @@ const V = `in vec3 position;in vec3 normal;in float rim;uniform mat4 projectionM
 void main(){vPos=position;vN=normal;vR=rim;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`
 const F = `in vec3 vPos;in vec3 vN;in float vR;layout(location=0) out vec4 o0;uniform float uSea;uniform float uGrown;
 ${LIGHT}${CLAYFN}
-void main(){vec3 n=normalize(vN);Clay c=clay(vPos,n,vR,0.,0.);
- float salt=smoothstep(-10.5,-12.,vPos.y);vec3 pan=mix(vec3(.62,.42,.33),vec3(.78,.62,.50),texture(tClay,vPos.xz*.035).a);
+void main(){vec3 n=unit(vN);Clay c=clay(vPos,n,vR,0.,0.);
+ float salt=(1.-smoothstep(-12.,-10.5,vPos.y));vec3 pan=mix(vec3(.62,.42,.33),vec3(.78,.62,.50),texture(tClay,vPos.xz*.035).a);
  pan*=1.-texture(tClay,vPos.xz*.03).b*.38;c.alb=mix(c.alb,pan,salt*.85);
  float g=uGrown*smoothstep(.35,.7,n.y)*smoothstep(.45,.75,texture(tClay,vPos.xz*.03+.5).a+.12);c.alb=mix(c.alb,vec3(.19,.25,.05),g*.85);
- vec3 v=normalize(uEye-vPos);float sh=shade(vPos,n);
+ vec3 v=unit(uEye-vPos);float sh=shade(vPos,n);
  o0=vec4(haze(lit(c.alb,c.n,v,c.rough,.03,sh,c.ao*(.82+.18*n.y)),vPos),1.);}`
 
 export class Scenery {

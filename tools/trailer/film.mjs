@@ -1,13 +1,14 @@
 // Films the shots.  node tools/trailer/film.mjs OUT [--still | --photo] [--shard=0/2] [shot...]
 // Writes OUT/<shot>/00000.jpg… and OUT/<shot>.json, a list of every sound the
 // game asked for with its time, so the mix can put the same sounds back.
-import {chromium} from 'playwright'
+import {chromium, webkit} from 'playwright'
 import {mkdirSync, writeFileSync, rmSync} from 'node:fs'
 import {serve} from '../serve.mjs'
 import {shots as reel, photos} from './shots.mjs'
 const [, , out, ...rest] = process.argv, photo = rest.includes('--photo'), shots = photo ? photos : reel, still = rest.includes('--still'), [a, b] = (rest.find(x => x.startsWith('--shard='))?.slice(8) || '0/1').split('/').map(Number), only = rest.filter(x => !x.startsWith('--')), FPS = 60
 const [W, H] = still ? [960, 540] : [1920, 1080], {server, addr} = await serve(0)
-const browser = await chromium.launch({channel: 'chromium', args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--enable-features=Vulkan']})
+// DRIVER=vulkan|gl|webkit films with another graphics driver, to compare them with tests/drivers.py.
+const driver = process.env.DRIVER || 'vulkan', browser = driver === 'webkit' ? await webkit.launch({executablePath: process.env.WEBKIT || undefined}) : await chromium.launch({channel: 'chromium', args: [`--use-angle=${driver}`, '--enable-gpu', '--ignore-gpu-blocklist', ...driver === 'vulkan' ? ['--enable-features=Vulkan'] : []]})
 for (const s of shots.filter((s, i) => i % b === a && (!only.length || only.includes(s.id)))) {
   const pg = await browser.newPage({viewport: {width: W, height: H}}); pg.on('pageerror', e => console.log(s.id, 'ERR', e.message))
   await pg.addInitScript(() => { Math.random = (() => { let r = 7; return () => (r = r * 1664525 + 1013904223 >>> 0) / 2 ** 32 })() })

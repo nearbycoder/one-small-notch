@@ -6,9 +6,9 @@ import {CELL} from './valley.js'
 import {STEP} from './scenery.js'
 const N = 260
 const V = `in vec3 position;in float aAt;uniform mat4 projectionMatrix,viewMatrix;uniform vec2 uRes;uniform float uShow;uniform float uTime;out float vA;out vec3 vPos;
-void main(){vPos=position;float p=fract(aAt*.022-uTime*.55),w=smoothstep(.55,1.,p)*smoothstep(1.,.97,p);vA=uShow*(.6+.6*w);vec4 q=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;gl_PointSize=(.24+.2*w)*projectionMatrix[1][1]*uRes.y*.5/-q.z*step(.01,uShow);}`
+void main(){vPos=position;float p=fract(aAt*.022-uTime*.55),w=smoothstep(.55,1.,p)*(1.-smoothstep(.97,1.,p));vA=uShow*(.6+.6*w);vec4 q=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;gl_PointSize=(.24+.2*w)*projectionMatrix[1][1]*uRes.y*.5/-q.z*step(.01,uShow);}`
 const F = `in float vA;in vec3 vPos;layout(location=0) out vec4 o0;${LIGHT}
-void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;o0=vec4(haze(vec3(2.3,1.75,.7),vPos),vA*smoothstep(1.,.25,r));}`
+void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);if(r>1.)discard;o0=vec4(haze(vec3(2.3,1.75,.7),vPos),vA*(1.-smoothstep(.25,1.,r)));}`
 
 export class Route {
   constructor(stage) {

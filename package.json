@@ -8,7 +8,7 @@
   "scripts": {
     "build": "bash tools/build.sh",
     "serve": "node tools/serve.mjs",
-    "test": "node tests/saves.mjs && node tests/story.mjs && node tests/builds.mjs"
+    "test": "node tests/shaders.mjs && node tests/saves.mjs && node tests/story.mjs && node tests/builds.mjs"
   },
   "homepage": "https://nearbycoder.github.io/one-small-notch/",
   "repository": {

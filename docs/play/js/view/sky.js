@@ -4,7 +4,7 @@ const V = `in vec3 position;uniform mat4 projectionMatrix,viewMatrix;uniform vec
 void main(){vD=position;vec4 p=projectionMatrix*viewMatrix*vec4(uEye+position*500.,1.);gl_Position=p.xyww;}`
 const F = `in vec3 vD;out vec4 o0;${LIGHT}${NOISE}
 float cl(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*vn(p,4096.);p=p*2.03+7.;a*=.52;}return s;}
-void main(){vec3 d=normalize(vD);vec3 c=skyc(d);
+void main(){vec3 d=unit(vD);vec3 c=skyc(d);
  // Fair-weather cumulus standing in rows above the horizon.
  for(int k=0;k<2;k++){float h=.035+float(k)*.075;float w=.09+float(k)*.05;float a=atan(d.x,d.z)*(9.-float(k)*3.)+uTime*.002*float(k+1);
   float y=(d.y-h)/w;if(y>-.3&&y<2.2){float b=cl(vec2(a*2.,y*1.6+float(k)*20.)+3.);vec2 q=vec2(a*.8+40.,float(k)*9.);float lump=vn(q,4096.)*.62+vn(q*2.03+7.,4096.)*.36+b*.06;

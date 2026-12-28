@@ -89,8 +89,19 @@ namespace sill
 }
 /// 0 not on the map yet, 1 drawn as a dry basin, 2 named and priced.
 @export("game_seen") pub fn game_seen(w: World, id: u32) -> u32 { seen(w, id.to_u64()) }
-/// The cheapest upgrade within sight that isn't owned yet, or 255.
+/// The upgrade the current task can't be done without, or 255.
+@export("game_wanted") pub fn game_wanted(w: World) -> u32 {
+    let id = wanted(w)
+    if id == UPGRADES { 255 } else { id.to_u32() }
+}
+/// What to buy next: the way to an upgrade the current task needs, or else the
+/// cheapest within sight that isn't owned yet, or 255.
 @export("game_next") pub fn game_next(w: World) -> u32 {
+    let id = wanted(w)
+    while id < UPGRADES && w.book.rank[id] == 0 {
+        if gate(w, id) == 0 && seen(w, id) == 2 { return id.to_u32() }
+        id = CARDS[id].need
+    }
     let best: u32 = 255
     let low: f64 = 0.0
     for i in 0..OLD_WAYS {

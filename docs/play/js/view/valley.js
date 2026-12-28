@@ -20,7 +20,7 @@ float g(vec2 p){return spline(tA,p).x;}
 void main(){vec2 p=vUv*vec2(DIM)-.5;const float C=${CELL};float e=.5;
  vec4 c=spline(tA,p);
  float gx=g(p+vec2(e,0))-g(p-vec2(e,0)),gy=g(p+vec2(0,e))-g(p-vec2(0,e));
- vec3 n=normalize(vec3(gx,C,-gy));
+ vec3 n=unit(vec3(gx,C,-gy));
  float occ=0.,avg=0.;
  for(int i=0;i<8;i++){float a=float(i)*.7854+.3;vec2 d=vec2(cos(a),sin(a));float m=0.;
   for(int k=1;k<=4;k++){float r=float(k*k)*.55+.7;float dh=texelFetch(tA,clamp(ivec2(p+d*r+.5),ivec2(0),DIM-1),0).x-c.x;
@@ -31,7 +31,7 @@ void main(){vec2 p=vUv*vec2(DIM)-.5;const float C=${CELL};float e=.5;
  o1=spline(tB,p);o1.b=clamp(o1.b,0.,1.);
  vec4 l=spline(tA,p-vec2(1,0)),r=spline(tA,p+vec2(1,0)),u=spline(tA,p-vec2(0,1)),v=spline(tA,p+vec2(0,1));
  float wl=l.y>l.x?l.y:c.y,wr=r.y>r.x?r.y:c.y,wu=u.y>u.x?u.y:c.y,wv=v.y>v.x?v.y:c.y;
- vec3 wn=normalize(vec3(wr-wl,2.*C,-(wv-wu)));
+ vec3 wn=unit(vec3(wr-wl,2.*C,-(wv-wu)));
  o2=vec4(wn.x,wn.z,c.y-c.x,length(c.zw));}
 `
 const GRID = `
@@ -47,8 +47,8 @@ vec3 strata(float y,float w){float t=y*.9+w*.9;float a=sin(t*2.1)*.5+.5,b=sin(t*
 struct Clay{vec3 alb;vec3 n;float rough;float ao;};
 // Dry clay from its shape: rose floors, ochre rims, banded faces, cracks.
 Clay clay(vec3 p,vec3 n,float rim,float moist,float earth){
- float steep=smoothstep(.82,.55,n.y);
- vec2 uf=p.xz*.105,us=vec2(dot(p.xz,normalize(vec2(-n.z,n.x)+1e-4)),p.y*1.4)*.13;
+ float steep=(1.-smoothstep(.55,.82,n.y));
+ vec2 uf=p.xz*.105,us=vec2(dot(p.xz,unit(vec2(-n.z,n.x)+1e-4)),p.y*1.4)*.13;
  vec4 a=texture(tClay,uf),b=texture(tClay,us),f=texture(tClay,uf*4.7+.37);
  vec4 t=mix(a,b,steep);float big=texture(tClay,p.xz*.017+.2).a;
  vec3 top=mix(vec3(.50,.155,.105),vec3(.61,.225,.145),t.a*1.3-.2);
@@ -62,7 +62,7 @@ Clay clay(vec3 p,vec3 n,float rim,float moist,float earth){
  float wet=smoothstep(.05,.75,moist+(t.a-.5)*.25);
  c*=mix(vec3(1),vec3(.44,.40,.42),wet);
  vec2 d=(t.rg*2.-1.)*.62+(f.rg*2.-1.)*.5;d*=1.-wet*.45;
- vec3 tn=normalize(n+vec3(d.x,0,d.y)*(1.-steep)+vec3(-n.z*d.x,d.y*.9,n.x*d.x)*steep);
+ vec3 tn=unit(n+vec3(d.x,0,d.y)*(1.-steep)+vec3(-n.z*d.x,d.y*.9,n.x*d.x)*steep);
  return Clay(c,tn,mix(.93,.34,wet),1.-t.b*.35);}
 float net(vec2 p,float t){vec4 q=texture(tRipple,p*.045+vec2(t*.006,-t*.004));p+=(q.rg*2.-1.)*2.2;
  float a=texture(tCaustic,p*.27+vec2(t*.021,t*.014)).r,b=texture(tCaustic,p.yx*.21-vec2(t*.017,-t*.019)+.4).r,c=texture(tCaustic,p*.43+vec2(-t*.03,t*.026)).g;
@@ -84,13 +84,13 @@ void main(){vec4 r=texture(tR0,vUv),s=texture(tR1,vUv),w=texture(tR2,vUv);
  float under=smoothstep(.03,.3,w.z);float gr=(1.-under*.9)*smoothstep(t.a*.75+.12,t.a*.75+.42,s.g*1.05)*smoothstep(.35,.72,n.y);
  vec3 moss=mix(vec3(.17,.23,.035),vec3(.30,.36,.06),texture(tClay,vPos.xz*.5).a);moss=mix(moss,vec3(.09,.17,.04),smoothstep(.6,1.,s.g)*.5);
  c.alb=mix(c.alb,moss*mix(1.,.72,moist),gr*.92);c.rough=mix(c.rough,.85,gr);
- vec3 v=normalize(uEye-vPos);float sh=shade(vPos,n);float ao=r.z*c.ao;
+ vec3 v=unit(uEye-vPos);float sh=shade(vPos,n);float ao=r.z*c.ao;
  float d=w.z;
  vec3 col=lit(c.alb,c.n,v,c.rough,mix(.03,.045,moist),sh,ao);
  if(d>.01){float k=smoothstep(.01,.22,d);vec2 q=vPos.xz+uSun.xz/uSun.y*d*.7+n.xz*.3;
   float ca=net(q,uTime);float fade=exp(-d*.26);
   col*=mix(1.,.80,k);col+=c.alb*uSunCol*max(dot(n,uSun),.15)*sh*ca*k*fade*1.5*vec3(1.,.96,.72);}
- float ring=length(vPos.xz-uCut.xy);col+=uCut.z*vec3(1.,.78,.4)*smoothstep(.10,.0,abs(ring-1.05))*.55*(1.-smoothstep(.5,1.1,uCut.w-vPos.y));
+ float ring=length(vPos.xz-uCut.xy);col+=uCut.z*vec3(1.,.78,.4)*(1.-smoothstep(.0,.10,abs(ring-1.05)))*.55*(1.-smoothstep(.5,1.1,uCut.w-vPos.y));
  o0=vec4(haze(col,vPos),1.);}
 `
 const WATER_V = GRID + `
@@ -117,10 +117,10 @@ void main(){
  vec2 p=vPos.xz*.21;vec4 a=texture(tRipple,p-fl*t0*.33),b=texture(tRipple,p+.43-fl*t1*.33);vec4 r=mix(a,b,m);
  vec2 calm=texture(tRipple,vPos.xz*.11+vec2(uTime*.018,uTime*.013)).rg+texture(tRipple,vPos.zx*.17-vec2(uTime*.016,-uTime*.011)).rg-1.;
  vec2 rip=(r.rg*2.-1.)*(.12+min(sp,3.)*.16)+calm*.16;
- vec3 n=vec3(w.x,0.,w.y);n.y=sqrt(max(.05,1.-dot(w.xy,w.xy)));vec3 big=n;n=normalize(n+vec3(rip.x,0.,rip.y));
- vec3 v=normalize(uEye-vPos);float sh=shade(vPos,vec3(0,1,0));
+ vec3 n=vec3(w.x,0.,w.y);n.y=sqrt(max(.05,1.-dot(w.xy,w.xy)));vec3 big=n;n=unit(n+vec3(rip.x,0.,rip.y));
+ vec3 v=unit(uEye-vPos);float sh=shade(vPos,vec3(0,1,0));
  // The back of a wave would mirror nothing but sky. Lean it round to face us.
- n=normalize(n+v*max(0.,.24-dot(n,v)));
+ n=unit(n+v*max(0.,.24-dot(n,v)));
  vec2 off=(n.xz-big.xz*.4)*vec2(-1.,1.)*min(deep,1.2)*.9/own;
  float z=dist(texture(tDepth,uv+off).r);if(z<own){off=vec2(0);z=behind;}
  vec3 bg=texture(tScene,uv+off).rgb;float path=min(z-own,deep*3.)*.5+deep*.8;
@@ -129,13 +129,13 @@ void main(){
  float day=.35+.65*sh;vec3 sc=mix(vec3(.008,.47,.45),vec3(.44,.17,.055),mud)*day*(uSunCol*.3+.25);
  sc*=mix(1.1,.78,clamp(deep*.5,0.,1.));
  vec3 col=bg*tr+sc*(1.-exp(-(sig+vec3(.45,.45,.45)*(1.-mud))*path));
- float nv=max(dot(n,v),0.);float F=.022+.978*pow(1.-nv,5.);vec3 rd=reflect(-v,n);rd.y=abs(rd.y);
+ float nv=max(dot(n,v),0.);float F=.022+.978*spow(1.-nv,5.);vec3 rd=reflect(-v,n);rd.y=abs(rd.y);
  vec3 re=skyc(rd);
  #ifdef SSR
  vec4 h=trace(vPos,rd);re=mix(re,h.rgb,h.a);
  #endif
  col=mix(col,re,F);
- vec3 hv=normalize(v+uSun);float nh=max(dot(n,hv),0.);col+=uSunCol*sh*(pow(nh,420.)*5.+pow(nh,70.)*.16);
+ vec3 hv=unit(v+uSun);float nh=max(dot(n,hv),0.);col+=uSunCol*sh*(spow(nh,420.)*5.+spow(nh,70.)*.16);
  // Foam: clumps where water fights itself, streaks where it falls.
  float fall=smoothstep(.55,.9,1.-big.y)*smoothstep(.8,2.,sp);
  float fo=clamp(s.b*.95+fall*.5-.16,0.,1.);

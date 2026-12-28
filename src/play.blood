@@ -46,9 +46,9 @@ pub fn advance(mut w: World) {
     let drunk = done.drunk + w.seeped
     w.seeped = 0.0
     let pay = drunk * PAY_SOAK * w.stats.soak * m + done.rush * 0.000025 * w.stats.white * w.stats.works * m
+    if done.settled > 0.0 { goal(mut w, GOAL_SILT, done.settled) }
     if done.laid > 0.0 {
         w.built += done.laid
-        goal(mut w, GOAL_SILT, done.laid)
         if has(w, FAN) { pay += done.laid * 0.5 * m }
     }
     if pay > 0.0 {

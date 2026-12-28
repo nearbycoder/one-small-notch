@@ -7,7 +7,7 @@ export {U}
 const rng = seed => () => { seed = seed * 1664525 + 1013904223 >>> 0; return seed / 2 ** 32 }
 const TASKS = NEED.length / 4
 // What each task counts, by its place in the list: see src/tasks.blood.
-const GOAL = [1, 2, 3, 5, 20, 7, 4, 21, 6, 11, 14, 8, 22, 15, 12, 16, 7, 6, 3, 10, 23, 15, 8, 24, 10, 9, 6, 11, 13, 25, 15, 24, 8, 7, 9, 6]
+const GOAL = [1, 2, 3, 5, 20, 7, 4, 21, 6, 11, 14, 8, 22, 15, 12, 16, 7, 6, 3, 10, 23, 15, 8, 24, 10, 9, 6, 11, 13, 25, 15, 26, 8, 7, 9, 27]
 export const STYLES = {
   torrent: {love: [0, 1, 2, 4], oath: 'TORRENT', react: 1.5, think: 4, dryAt: 9},
   patience: {love: [3, 1, 5, 6], oath: 'PATIENCE', react: 5, think: 5, dryAt: 9},
@@ -37,7 +37,7 @@ export class Bot {
     const p = this.w.land.pools[this.w.springs[s].pool], g = GOAL[this.task()]
     const tried = a.filter(q => q.n), wide = this.s.clumsy ? .55 : .22
     if (tried.length < 4 || this.r() < wide) { const x = p.x + (this.r() - .5) * p.rx * 1.5, q = {x, n: 0, v: 0, big: this.r() < (this.s.clumsy ? .7 : .35) ? 2 : 1}; a.push(q); return q }
-    if (g === 3 || g === 4 || g === 8) return tried.reduce((m, q) => (q.far || 0) > (m.far || 0) ? q : m)
+    if (g === 3 || g === 4 || g === 6 || g === 27) return tried.reduce((m, q) => (q.far || 0) > (m.far || 0) ? q : m)
     return tried.reduce((m, q) => q.v / q.n > m.v / m.n ? q : m)
   }
   /** One stroke across the dam, at the pace of a hand. */

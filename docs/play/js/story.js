@@ -36,16 +36,16 @@ export const TASKS = [
   ['The longest chain', 'Make a chain of sixty'],
   ['Make a bed for it', 'Turn three quarters of the seabed green'],
   ['Somewhere to land', 'Keep ten pans brimming at once'],
-  ['One more over the edge', 'Send water out across the seabed'],
+  ['One more over the edge', 'Send three floods right across the seabed'],
   // Eight more, slotted in by ORDER below.
   ['A road for it', 'Learn ditching, then dig a channel in the clay'],
   ['A polite no', 'Get the barrow, then bank earth up on the clay'],
   ['A dry year', 'Let the spring go dry once'],
-  ['The valley, walking', 'Let floods lay down silt'],
+  ['The valley, walking', 'Let muddy floods settle and lay down silt'],
   ['Water going up', 'Keep the siphons running'],
   ['Rattle the dishes', 'Earn 2 million with one flood'],
   ['Let it stand', 'Keep eight pans brimming for a minute'],
-  ['Everything you\'ve got', 'Earn 1.5 billion with one flood'],
+  ['Everything you\'ve got', 'Earn 2 billion down here'],
 ]
 /** Which of the lines above comes when, nine to a reach: see src/tasks.blood. */
 export const ORDER = [0, 1, 2, 3, 28, 4, 5, 29, 6, 7, 8, 9, 30, 10, 11, 31, 12, 13, 14, 15, 32, 16, 17, 33, 18, 19, 20, 21, 22, 34, 23, 35, 24, 25, 26, 27]
@@ -86,7 +86,7 @@ export const ASK = [
   [['H', 'Keep the pipes running a while. Water, going uphill. I never tire of it.']],
   [['H', 'One flood. The biggest this city\'s ever had. I want to hear the dishes.']],
   [['H', 'Let it stand a while. A sea\'s only water that\'s decided to stay.']],
-  [['H', 'The biggest there\'s ever been, then. Everything you\'ve got. Top to bottom.']],
+  [['H', 'Everything you\'ve got, then. Top to bottom, till I say stop.']],
 ]
 export const DONE = [
   [['T', 'It\'s going! It\'s all going!'], ['H', 'Aye. It does that.']],

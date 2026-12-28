@@ -10,6 +10,7 @@ pub fn earn(mut w: World, base: f64) -> f64 {
     w.book.year_marks += v
     w.book.life_marks += v
     w.pace_pay += v
+    goal(mut w, GOAL_EARN, v.to_f32())
     v
 }
 
@@ -121,6 +122,8 @@ pub fn end_flood(mut w: World) {
     let f = w.flood
     if f.on == 0 { return }
     w.last = f
+    // Sand drinks what comes, so a flood has crossed when it wets the far edge.
+    if f.far > 0.94 && w.mode != 3 { goal(mut w, GOAL_CROSS, 1.0) }
     w.flood.on = 0
     // A year's first water is a gift. It doesn't raise what Hob expects.
     let fair = if has(w, FIRSTWATER) && w.book.totals[11] < 1.5 { f.pay / 3.0 } else { f.pay }

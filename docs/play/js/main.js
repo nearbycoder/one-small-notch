@@ -269,7 +269,7 @@ ended() {
   sense(dt, bite) {
     const s = this.sim, w = s.w, b = w.book, h = this.hand, v = this.view, L = w.land, over = h.live && this.diggable(h)
     const plan = b.rank[C.MAP] && w.mode === 0 && !h.down && h.tool < 2 && h.live && !w.flood.on && this.nearDam(h) ? h : null
-    this.opts = {map: plan, reeds: b.rank[C.REED], lilies: b.rank[C.LILY], pegs: h.tool === 2, ring: over && (h.down || this.input.steer || this.input.kind === 'mouse'), talking: this.who === 'H', lit: v.lit, watch: this.chain > 0 ? .2 : null}
+    this.opts = {map: plan, reeds: b.rank[C.REED], lilies: b.rank[C.LILY], pegs: h.tool === 2, ring: over && this.sim.w.mode !== 2 && (h.down || this.input.steer || this.input.kind === 'mouse'), talking: this.who === 'H', lit: v.lit, watch: this.chain > 0 ? .2 : null}
     $('view').classList.toggle('dig', over && this.input.kind === 'mouse' && !this.input.steer && h.tool !== 2)
     if (bite > .02) { this.still = 0; this.nib = (this.nib || 0) - dt; const g = v.ground(h.x, h.y); if (this.nib <= 0) { this.nib = .13; this.audio.play('dig' + (1 + Math.random() * 3 | 0), .5, .85 + Math.random() * .35); v.spray.clods(h.x, h.y, g, v.reach, 7) } } else if (!h.down) this.nib = 0
     // Falls, seen and heard.

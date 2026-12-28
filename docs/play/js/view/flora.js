@@ -36,7 +36,7 @@ void main(){vec2 c=aSeed.xy;vec4 A=sm(tA,c),B=sm(tB,c);float g=spline(tA,c).x;fl
  vec2 fl=vec2(-A.z,A.w);fl*=smoothstep(.02,.12,deep)*min(1.,2.4/max(length(fl),.01))*.42;p.xz+=(w+fl)*b;p.y-=dot(fl,fl)*b*.5;
  #endif
  if(grow<.02)p=vec3(0.,-1.,0.);
- vPos=base+p;vN=normalize(vec3(ca*.35,1.,sa*.35));vT=vec3(aTip,r,q);vG=B.g;gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);}`
+ vPos=base+p;vN=unit(vec3(ca*.35,1.,sa*.35));vT=vec3(aTip,r,q);vG=B.g;gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);}`
 const FRAG = `
 in vec3 vPos;in vec3 vN;in vec3 vT;in float vG;layout(location=0) out vec4 o0;
 ${LIGHT}
@@ -46,12 +46,12 @@ void main(){vec3 n=vN;float t=vT.x,rough=.6;vec3 c;
  #elif KIND==1
  c=t>1.5?vec3(.20,.075,.02):mix(vec3(.07,.15,.03),vec3(.30,.42,.08),t);
  #elif KIND==2
- c=t>.5?mix(vec3(.95,.62,.62),vec3(1.,.93,.80),vT.z):mix(vec3(.06,.20,.05),vec3(.16,.34,.08),vT.y);rough=.3;n=normalize(vec3(sin(vT.y*40.)*.1,1.,cos(vT.y*40.)*.1));
+ c=t>.5?mix(vec3(.95,.62,.62),vec3(1.,.93,.80),vT.z):mix(vec3(.06,.20,.05),vec3(.16,.34,.08),vT.y);rough=.3;n=unit(vec3(sin(vT.y*40.)*.1,1.,cos(vT.y*40.)*.1));
  #else
  vec3 pal=vT.y<.3?vec3(.86,.10,.035):vT.y<.55?vec3(.95,.82,.62):vT.y<.8?vec3(.95,.55,.06):vec3(.42,.20,.62);c=t>.5?pal:vec3(.12,.22,.04);
  #endif
- vec3 v=normalize(uEye-vPos);float sh=shade(vPos,vec3(0.,1.,0.));vec3 col=lit(c,n,v,rough,.03,sh,.55+.45*t);
- col+=c*uSunCol*pow(max(dot(-v,uSun),0.),3.)*t*sh*.8;o0=vec4(haze(col,vPos),1.);}`
+ vec3 v=unit(uEye-vPos);float sh=shade(vPos,vec3(0.,1.,0.));vec3 col=lit(c,n,v,rough,.03,sh,.55+.45*t);
+ col+=c*uSunCol*spow(max(dot(-v,uSun),0.),3.)*t*sh*.8;o0=vec4(haze(col,vPos),1.);}`
 
 const geoOf = (pos, tip, idx) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aTip', new T.BufferAttribute(new Float32Array(tip), 1)); g.setIndex(idx); return g }
 function blades(n, spread, w) {

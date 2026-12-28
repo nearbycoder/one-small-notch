@@ -1,5 +1,6 @@
 // What people left on the staircase: a house, huts, arches, boats, pipes with
 // brass ears, dry scrub, and one lighthouse a long way from the sea.
+import {HEAD} from './glsl.js'
 import * as T from '../../lib/three.js'
 import {CELL} from './valley.js'
 import {STEP, noise} from './scenery.js'
@@ -32,10 +33,10 @@ export class Props {
     this.lamp = mesh(K.lamp(), this.glow); this.lamp.position.copy(this.tower.position); this.lamp.position.y += (9.4 + .32) * TALL; this.lamp.scale.setScalar(TALL); this.groups[3].add(this.lamp)
     this.glow.uniforms.uGlow.value = .06
     // Two beams, once somebody has a match.
-    const cone = new T.CylinderGeometry(.35, 7.5, 74, 20, 1, true); cone.rotateZ(Math.PI / 2); cone.translate(-37.6, 0, 0); const back = cone.clone(); back.rotateY(Math.PI)
+    const cone = new T.CylinderGeometry(7.5, .35, 74, 20, 1, true); cone.rotateZ(Math.PI / 2); cone.translate(-37.6, 0, 0); const back = cone.clone(); back.rotateY(Math.PI)
     this.beamMat = new T.RawShaderMaterial({glslVersion: T.GLSL3, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: {k: {value: 0}, uEye: stage.shared.uEye},
-      vertexShader: 'precision highp float;in vec3 position;in vec3 normal;uniform mat4 modelMatrix,viewMatrix,projectionMatrix;out vec3 p;out vec3 n;out vec3 ax;out float d;void main(){ax=mat3(modelMatrix)*vec3(1.,0.,0.);d=abs(position.x)/75.;vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: 'precision highp float;in vec3 p;in vec3 n;in vec3 ax;in float d;uniform float k;uniform vec3 uEye;layout(location=0) out vec4 o;void main(){vec3 v=normalize(uEye-p);float f=abs(dot(normalize(n),v))*(1.-smoothstep(.45,.9,abs(dot(normalize(ax),v))));o=vec4(vec3(1.,.82,.48)*k*pow(f,1.6)*pow(1.-d,1.5),1.);}'})
+      vertexShader: HEAD + 'in vec3 position;in vec3 normal;uniform mat4 modelMatrix,viewMatrix,projectionMatrix;out vec3 p;out vec3 n;out vec3 ax;out float d;void main(){ax=mat3(modelMatrix)*vec3(1.,0.,0.);d=abs(position.x)/75.;vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: HEAD + 'in vec3 p;in vec3 n;in vec3 ax;in float d;uniform float k;uniform vec3 uEye;layout(location=0) out vec4 o;void main(){vec3 v=unit(uEye-p);float f=abs(dot(unit(n),v))*(1.-smoothstep(.45,.9,abs(dot(unit(ax),v))));o=vec4(vec3(1.,.82,.48)*k*spow(f,1.6)*spow(1.-d,1.5),1.);}'})
     this.beam = new T.Group(); this.beam.add(new T.Mesh(cone, this.beamMat), new T.Mesh(back, this.beamMat)); this.beam.position.copy(this.lamp.position); this.beam.position.y += .5; this.beam.children.forEach(m => { m.frustumCulled = false; m.renderOrder = 4 }); stage.fluid.add(this.beam)
     const boat = K.boat()
     ;[[-29, 60, .6, .22], [-33, 118, 2.0, -.3], [30, 140, 1.1, .25], [34, 40, 2.6, -.2]].forEach(([X, y, a, tilt], i) => { const m = out(3, boat, X, y, a, 1.7 + (i & 1) * .4, -.55); m.rotation.z = tilt; (this.boats ||= []).push({m, tilt, y: m.position.y, i}) })
