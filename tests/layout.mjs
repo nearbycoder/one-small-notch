@@ -43,6 +43,10 @@ await pg.evaluate(async hints => {
       const face = box(cap), up = Math.max(0, parseFloat(getComputedStyle(cap, '::before').height) / 2 - face.h / 2), parts = [...btns.map(n => [n.parentNode.id === 'deck' ? 'map' : n.parentNode.id, name(n), box(n)]), ...(waits ? [] : [['hint', 'hint', box(hint)]]), ['caption', 'caption', {...face, l: face.l - 10, t: face.t - up, b: face.b + up}], ['purse', 'purse', box($('purse'))]]
       for (const [g, n, r] of parts) { if (r.l < 0 || r.t < 0 || r.r > innerWidth || r.b > innerHeight) o.push(`${n} runs off the screen`)
         for (const [G, N, R] of parts) if (g < G) { const gap = Math.max(R.l - r.r, r.l - R.r, R.t - r.b, r.t - R.b); if (gap < spare) o.push(gap < 0 ? `${n} and ${N} overlap by ${-gap.toFixed(1)}` : `only ${gap.toFixed(1)} px between ${n} and ${N}`) } }
+      // The banner takes the hint's place for a moment, and keeps off everything else. On phones it may touch the task.
+      const top = $('receipt'); top.classList.add('on'); tallest(top, [...S.REACH.map(q => `<b>${q.name}</b>${q.sub}`), '<b>+888.88M</b>128 in a row, 12 basins <em>Best yet</em>'], t => top.innerHTML = t)
+      const R = box(top); if (getComputedStyle(hint).opacity > 0) o.push('the hint shows under the banner'); if (R.l < 0 || R.r > innerWidth) o.push('the banner runs off the screen')
+      for (const [g, n, r] of parts) { if (g === 'hint' || g === 'purse' && (innerWidth <= 520 || getComputedStyle($('task')).opacity === '0')) continue; const gap = Math.max(R.l - r.r, r.l - R.r, R.t - r.b, r.t - R.b); if (gap < 0) o.push(`the banner is over ${n} by ${-gap.toFixed(1)}`) } top.classList.remove('on')
       return o
     },
     open() { a.ui.map.open() }, shut() { while (a.ui.busy) a.ui.close() },

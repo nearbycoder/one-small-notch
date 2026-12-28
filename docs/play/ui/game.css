@@ -146,15 +146,21 @@ textarea{width:100%;height:110px;font:14px monospace;border:2px solid #7c2f1c;ba
 @media (max-width:860px){
  #mapbody{flex-direction:column}#mapcard{width:auto;max-height:max(44%,100px + 180px*var(--s));border-left:0;border-top:2px solid #7c2f1c44;padding:12px 18px;gap:5px}#mapcard .about{gap:5px}#mapcard .seal{width:46px;height:46px}#mapcard .seal svg{width:30px;height:30px}
  #maphead{padding:9px 62px 7px 14px}#maphead h2{font-size:23px}}
-@media (max-width:520px){#purse{width:min(250px,66vw)}#count{font-size:32px}#task p{font-size:15px}#flood{top:calc(var(--t) + 142px)}#receipt{top:calc(var(--t) + 158px)}#mult{font-size:46px}#corner{flex-direction:column}
+/* Too narrow for the banner beside the task: it hangs below. */
+@media (max-width:960px){#flood{top:calc(var(--t) + 142px)}#receipt{top:calc(var(--t) + 158px*var(--s))}}
+#hud:has(#receipt.on) #hint{opacity:0}
+@media (max-width:520px){#purse{width:min(250px,66vw)}#count{font-size:32px}#task p{font-size:15px}#receipt{top:calc(var(--t) + 158px)}#mult{font-size:46px}#corner{flex-direction:column}
  #hint,#caption{font-size:calc(17px*var(--s));line-height:1.25}#caption{padding:8px 14px 9px 62px;min-height:56px}#caption::before{width:62px;height:62px;margin-top:-31px}
  #titlebtns{left:3vmin;right:3vmin;bottom:calc(var(--b) + 8px)}#titlehint{bottom:auto;top:52%;left:50%;transform:translateX(-50%);max-width:84vw;width:max-content;text-align:center}}
-@media (max-height:480px){#task h2,#task strong,#taskname{display:none}#task p{font-size:15px;margin:0}#foot{top:calc(var(--t) + 54px);gap:10px}#hint{margin:0 0 auto 238px;max-width:min(560px,100% - 238px)}#hint,#caption{font-size:calc(16px*var(--s));line-height:1.2}#caption{padding:6px 16px 8px 70px;min-height:56px}#caption::before{width:62px;height:62px;margin-top:-31px}#mult{font-size:36px}#purse{width:230px}#flood{top:0}#title h1{margin-top:0;font-size:52px}#tag{margin-top:6px}.btn{min-height:44px;padding:6px 16px}#titlebtns{gap:6px}#mapcard{width:290px}
+@media (max-height:480px){#task h2,#task strong,#taskname{display:none}#task p{font-size:15px;margin:0}#foot{top:calc(var(--t) + 54px);gap:10px}#hint{margin:0 0 auto 238px;max-width:min(560px,100% - 238px)}#hint,#caption{font-size:calc(16px*var(--s));line-height:1.2}#caption{padding:6px 16px 8px 70px;min-height:56px}#caption::before{width:62px;height:62px;margin-top:-31px}#mult{font-size:36px}#purse{width:230px}#flood{top:0;left:calc(50% + 38px)}#receipt{top:calc(var(--t) + 6px);left:calc(50% + 38px);width:max-content;max-width:calc(100vw - 436px);white-space:normal}#title h1{margin-top:0;font-size:52px}#tag{margin-top:6px}.btn{min-height:44px;padding:6px 16px}#titlebtns{gap:6px}#mapcard{width:290px}
  #mapbody{flex-direction:row}#mapcard{max-height:none;border-top:0;border-left:2px solid #7c2f1c33}#maphead{padding:5px 60px 5px 14px}}
 @media (max-height:480px),(max-width:520px) and (max-height:700px){#stair{grid-template-rows:repeat(4,6px)}}
 /* The smallest phones have no room for a hint, a caption and every button. The hint waits for the caption to finish. */
 @media (max-width:359px) and (max-height:600px),(max-height:340px){#foot:has(#stair:not([hidden])):has(#caption:not([hidden])) #hint{display:none}}
 @media (max-height:340px){:root{--b:max(8px,env(safe-area-inset-bottom))}#caption{padding-block:3px 5px}}
+/* Nor for the banner, which takes the task's place while it's up. */
+@media (max-width:359px) and (max-height:600px),(max-height:340px){#receipt{top:calc(var(--t) + 44px*var(--s));left:calc(var(--l) + 116px);width:max-content;max-width:232px;white-space:normal}#hud:has(#receipt.on) #task{opacity:0}}
+@media (max-height:340px){#receipt{left:calc(var(--l) + 184px);max-width:368px}}
 .still *{animation:none!important;transition-duration:.01s!important}
 
 /* The last flood has the screen to itself. */
