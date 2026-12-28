@@ -119,7 +119,7 @@ class App {
     this.input.release(); if (!this.act('travel', r)) return
     this.arrive(d)
   }
-  arrive(d) { const c = this.view.cam; this.hand.x = this.ending ? 82 : 66; this.hand.y = this.ending ? 29 : Math.max(20, this.sim.call('crest', 0, 71)); this.hand.live = false; this.hand.tool = 0; this.chain = 0; c.reach = this.sim.w.book.reach; c.now.z -= d * 73.44; c.home(this.sim.w.book.reach); c.vista(this.seenVista?.[c.reach] ? 1.2 : 4); (this.seenVista ||= {})[c.reach] = 1; this.audio.reach = this.sim.w.book.reach; this.audio.play('map', .6); this.ui.hint(''); this.banner(); this.ask(1.6) }
+  arrive(d) { const c = this.view.cam; this.hand.x = this.ending ? 82 : 66; this.hand.y = this.ending ? 29 : Math.max(20, this.sim.call('crest', 0, 71)); this.hand.live = false; this.input.steer = false; this.hand.tool = 0; this.chain = 0; c.reach = this.sim.w.book.reach; c.now.z -= d * 73.44; c.home(this.sim.w.book.reach); c.vista(this.seenVista?.[c.reach] ? 1.2 : 4); (this.seenVista ||= {})[c.reach] = 1; this.audio.reach = this.sim.w.book.reach; this.audio.play('map', .6); this.ui.hint(''); this.banner(); this.ask(1.6) }
   banner() { const r = REACH[this.sim.w.book.reach], e = $('receipt'); e.innerHTML = `<b>${r.name}</b>${r.sub}`; e.classList.add('on'); clearTimeout(this.ui.rt); this.ui.rt = setTimeout(() => e.classList.remove('on'), 3400) }
   dry(weather) {
     $('fade').style.background = '#e9b98a'; $('fade').style.opacity = 1

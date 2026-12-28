@@ -115,6 +115,7 @@ export class Input {
     }
     // Pressed a step short of the dam and walked on to it: the spade bites when it gets there.
     if (this.steer && this.holding && !h.down && h.tool !== 2 && (mx || my) && a.diggable(h)) h.down = true
-    if (this.steer) { const [x, y] = a.view.project(h.x, h.y, a.view.ground(h.x, h.y)), W = innerWidth, H = innerHeight, m = .2; const ox = x < W * m ? x - W * m : x > W * (1 - m) ? x - W * (1 - m) : 0, oy = y < H * m ? y - H * m : y > H * .74 ? y - H * .74 : 0; if (ox || oy) cam.pan(-ox * dt * 3, -oy * dt * 3) }
+    // Keep the spade in view, but never while the camera is showing us round, or for a spade behind the lens.
+    if (this.steer && !(cam.look > 0)) { const [x, y, front] = a.view.project(h.x, h.y, a.view.ground(h.x, h.y)), W = innerWidth, H = innerHeight, m = .2; const ox = x < W * m ? x - W * m : x > W * (1 - m) ? x - W * (1 - m) : 0, oy = y < H * m ? y - H * m : y > H * .74 ? y - H * .74 : 0; if (front && (ox || oy)) cam.pan(-ox * dt * 3, -oy * dt * 3) }
   }
 }
