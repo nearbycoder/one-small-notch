@@ -119,6 +119,8 @@ void main(){
  vec2 rip=(r.rg*2.-1.)*(.12+min(sp,3.)*.16)+calm*.16;
  vec3 n=vec3(w.x,0.,w.y);n.y=sqrt(max(.05,1.-dot(w.xy,w.xy)));vec3 big=n;n=normalize(n+vec3(rip.x,0.,rip.y));
  vec3 v=normalize(uEye-vPos);float sh=shade(vPos,vec3(0,1,0));
+ // The back of a wave would mirror nothing but sky. Lean it round to face us.
+ n=normalize(n+v*max(0.,.24-dot(n,v)));
  vec2 off=(n.xz-big.xz*.4)*vec2(-1.,1.)*min(deep,1.2)*.9/own;
  float z=dist(texture(tDepth,uv+off).r);if(z<own){off=vec2(0);z=behind;}
  vec3 bg=texture(tScene,uv+off).rgb;float path=min(z-own,deep*3.)*.5+deep*.8;

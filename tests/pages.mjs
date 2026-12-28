@@ -34,6 +34,11 @@ await pg.evaluate(async () => { const {constants: C, upgrades: U} = await import
 for (const [name, f] of [['map', 'map.open()'], ['menu', 'menu()'], ['settings', 'settings()'], ['help', 'help()'], ['record', 'record()'], ['saves', 'saves()'], ['dry', 'dry()'], ['valleys', 'valleys()'], ['credits', 'credits()']]) {
   await pg.evaluate(f => eval('notch.ui.' + f), f); await check(name); await pg.evaluate(() => { for (let i = 0; i < 6 && notch.ui.busy; i++) notch.ui.map.isOpen ? notch.ui.map.close?.() : notch.ui.close(); if (notch.ui.busy) notch.ui.close() })
 }
+// A machine really goes down when you press a ring and then a choice, with a finger or a mouse.
+{ const press = (x, y) => phone && engine !== 'firefox' ? pg.touchscreen.tap(x, y) : pg.mouse.click(x, y), count = () => pg.evaluate(() => notch.sim.w.rigs.filter(r => r.kind).length)
+  await pg.click('.tool[data-t="3"]'); await pg.waitForTimeout(700); const was = await count()
+  const at = await pg.evaluate(() => { const w = notch.sim.w, o = []; for (let i = 0; i < w.land.lip_count; i++) { const l = w.land.lips[i], [x, y] = notch.view.project(l.x, l.y, l.level + .35); if (!w.rigs[i].kind && x > 60 && x < innerWidth - 60 && y > 150 && y < innerHeight - 150 && document.elementFromPoint(x, y)?.id === 'view') o.push([x, y]) } return o[0] })
+  if (!at) fail('no ring on screen'); else { await press(...at); await pg.waitForTimeout(600); await check('build'); await pg.click('#rigmenu .pick', {timeout: 20000}).catch(e => fail('build menu', e.message.slice(0, 900))); await pg.waitForTimeout(300); if (await count() !== was + 1) fail('the machine was not placed'); else console.log('ok   a machine placed by hand') } }
 const f = await pg.evaluate(() => new Promise(r => { const a = []; let t = performance.now(); const g = () => { const n = performance.now(); a.push(n - t); t = n; a.length < 240 ? requestAnimationFrame(g) : r(a.slice(20).sort((p, q) => p - q)) }; requestAnimationFrame(g) }))
 console.log(`     frames: median ${f[110].toFixed(1)} ms, 95th ${f[209].toFixed(1)} ms, tier ${await pg.evaluate(() => notch.view.tier ?? notch.tier ?? '?')}`)
 await b.close(); server.close(); console.log(`pages ${engine} ${size}: ${bad ? bad + ' problems' : 'all well'}`); process.exitCode = bad ? 1 : 0

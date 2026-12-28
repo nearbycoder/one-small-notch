@@ -33,6 +33,8 @@ export class UI {
   // ---- Sheets ----
   push(sheet, off, modal = true) {
     const scrim = modal ? el('div', 'scrim') : null; if (scrim) { scrim.onclick = () => this.close(); $('sheets').append(scrim) }
+    // The tap that opens a sheet is followed by the browser's own click at the same spot. Only a press that began on the sheet or the scrim counts.
+    for (const e of [scrim, sheet]) if (e) { let began = false; e.addEventListener('pointerdown', () => { began = true }, true); e.addEventListener('click', c => { if (c.detail && !began) { c.stopPropagation(); c.preventDefault() } }, true) }
     $('sheets').append(sheet); this.stack.push({sheet, scrim, off, back: document.activeElement}); this.under(true); this.app.audio.play('map', .5)
     if (modal) sheet.setAttribute('aria-modal', 'true')
     this.app.input.release()
