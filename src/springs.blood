@@ -1,0 +1,277 @@
+namespace sill
+
+// A full spring stands this far over its basin's level: a hand below the crest,
+// so one good stroke lets it through.
+pub const FREE: f32 = 0.42
+
+/// How high a spring stands when full, dam raised and all.
+pub fn brim_of(w: World, s: u64) -> f32 {
+    let p = w.land.pools[w.springs[s].pool.to_u64()]
+    p.level + FREE + w.stats.rise
+}
+
+/// Is the coming filling a double one?
+pub fn is_king(w: World, s: u64) -> bool {
+    if has(w, KING) && w.springs[s].count % 4 == 3 { return true }
+    has(w, TIDE) && w.book.totals[11] < 3.0
+}
+
+/// Give every spring its dam, its water and a fresh weak seam.
+pub fn set_springs(mut w: World, plan: Plan) {
+    for s in 0..4u64 {
+        w.springs[s] = Spring { pool: plan.springs[s] }
+        if plan.springs[s] == NONE { continue }
+        w.springs[s].full = most(1.0, volume_at(w, s, brim_of(w, s)))
+        new_seam(mut w, s)
+    }
+}
+
+/// Water needed to stand at a height behind a dam.
+pub fn volume_at(w: World, s: u64, top: f32) -> f32 {
+    let p = w.springs[s].pool
+    let v: f32 = 0.0
+    for i in 0..N {
+        if w.land.pool[i].to_u32() == p && w.land.kind[i] != BANK {
+            // A raised crest takes up room that water would have stood in.
+            let floor = if w.land.dam[i] > 0 { target_height(w.land, i, w.stats.rise) } else { w.land.first[i] }
+            v += most(0.0, top - floor)
+        }
+    }
+    v
+}
+
+priv fn new_seam(mut w: World, s: u64) {
+    let p = w.land.pools[w.springs[s].pool.to_u64()]
+    let at = p.x + (roll(mut w.book.seed) - 0.5) * p.rx * 1.5
+    w.springs[s].seam = at
+    w.springs[s].on_seam = 0
+    let who = s.to_u8() + 1
+    let sum: f32 = 0.0
+    let n: f32 = 0.0
+    for i in 0..N {
+        if w.land.dam[i] != who { continue }
+        let off = ((i % W).to_f32() - at).abs()
+        w.land.rich[i] = 1.0 - ramp(2.0, 5.0, off)
+        if off < 1.5 && w.land.first[i] > p.level {
+            sum += (i / W).to_f32()
+            n += 1.0
+        }
+    }
+    w.springs[s].seam_y = if n > 0.0 { sum / n } else { p.y }
+}
+
+/// Fill, watch, mend. One spring, one step.
+pub fn run_spring(mut w: World, s: u64) {
+    let sp = w.springs[s]
+    if sp.pool == NONE { return }
+    let who = s.to_u8() + 1
+    w.springs[s].timer += DT
+    let brim = brim_of(w, s)
+    if w.tick % 4 == s.to_u32() { gauge(mut w, s, brim) }
+    let small = if s == 0 { 1.0 } else { 0.6 }
+    let rate = w.stats.rate * small
+    if sp.state == FILLING || sp.state == READY {
+        let target = brim
+        if has(w, OVER) && sp.state == READY {
+            w.springs[s].swell = least(1.0, sp.swell + DT / 16.0)
+        }
+        let king = is_king(w, s)
+        let extra = 0.42 * sp.swell + if king { 0.5 } else { 0.0 }
+        target = brim + extra
+        if extra > 0.0 && sp.dug <= 0.0 && (w.tick + s.to_u32()) % 10 == 0 { crown(mut w.land, who, w.stats.rise + extra + 0.05) }
+        let boost = if king { 2.0 } else { 1.0 }
+        let give = rate * boost + if sp.cellar > 0.0 { 1800.0 } else { 0.0 }
+        if sp.cellar > 0.0 { w.springs[s].cellar = most(0.0, sp.cellar - 1800.0 * DT) }
+        pour(mut w.land, sp.pool, give, target)
+        if sp.state == READY && has(w, CELLAR) && sp.cellar <= 0.0 && sp.timer > 3.0 {
+            w.springs[s].cellar = 0.0
+        }
+        if sp.state == FILLING && (sp.held > sp.full * 0.965 || (sp.timer > 30.0 && sp.held > sp.full * 0.75) || sp.timer > 45.0) {
+            w.springs[s].state = READY
+            w.springs[s].timer = 0.0
+            say(mut w, SAY_FULL, s.to_u32(), w.land.pools[sp.pool.to_u64()].x, w.land.pools[sp.pool.to_u64()].y, 0.0)
+        }
+        // Slops and old gouges are made good before they turn into leaks.
+        if sp.dug <= 0.0 && w.flood.on == 0 && w.mode == 0 {
+            if sp.worn > 0.05 && extra <= 0.0 { let _done = mend(mut w.land, who, w.stats.rise, DT / w.stats.mend, false) }
+            if sp.state == FILLING && sp.timer > 20.0 && w.tick % 240 == 0 { patch_rim(mut w.land, sp.pool) }
+        }
+        // The pipes hum for a second and a half in every six.
+        let beat = (w.clock / 6.0).fract()
+        w.springs[s].hum = if beat < 0.27 { 1.0 } else { 0.0 }
+        if (sp.out > 0.9 && sp.dug > 0.0) || (sp.out > 60.0 && sp.timer > 3.0 && sp.worn > 0.6) {
+            w.springs[s].state = LOOSED
+            w.springs[s].timer = 0.0
+            if king { say(mut w, SAY_KING, s.to_u32(), sp.cut_x, sp.cut_y, 0.0) }
+            w.springs[s].count += 1
+            if sp.dug <= 0.0 {
+                // It went by itself. Take the middle of the dam for the place.
+                let p = w.land.pools[sp.pool.to_u64()]
+                w.springs[s].cut_x = p.x
+                w.springs[s].cut_y = most(p.y, crest_row(w.land, who, p.x))
+            }
+            begin_flood(mut w, s)
+        }
+        if sp.echo > 0.0 {
+            w.springs[s].echo = sp.echo - DT
+            if sp.echo - DT <= 0.0 { replay(mut w, s, false, 0.6) }
+        }
+    } else if sp.state == LOOSED {
+        if has(w, RUNON) { pour(mut w.land, sp.pool, rate * 0.4, brim) }
+        if w.freshet > 0.0 && w.flood.spring == s.to_u32() {
+            w.freshet -= DT
+            if w.freshet <= 0.0 { surge(mut w.land, sp.pool, brim + 0.25, 0.85) }
+        }
+        if has(w, JET) { jet(mut w.land, who) }
+        if sp.echo > 0.0 {
+            w.springs[s].echo = sp.echo - DT
+            if sp.echo - DT <= 0.0 { replay(mut w, s, false, 0.6) }
+        }
+        if has(w, UNDERCUT) && sp.timer > 0.9 && sp.timer < 0.9 + DT * 1.5 {
+            fall_in(mut w.land, who, sp.cut_x, sp.cut_y, 5.5)
+        }
+        let spent = sp.held < sp.full * 0.24 || (sp.timer > 6.0 && sp.out < 1.6) || sp.timer > 22.0
+        if spent && sp.timer > 3.0 && w.mode == 0 { start_mending(mut w, s) }
+    } else if mend(mut w.land, who, w.stats.rise, DT / w.stats.mend, sp.timer > w.stats.mend * 1.6) {
+        w.springs[s].state = FILLING
+        w.springs[s].timer = 0.0
+        w.springs[s].dug = 0.0
+        w.springs[s].strokes = 0
+        w.springs[s].swell = 0.0
+        w.springs[s].echo = 0.0
+        if has(w, CELLAR) { w.springs[s].cellar = sp.full * 0.9 }
+        new_seam(mut w, s)
+    }
+}
+
+/// A swollen spring stands proud of its brim. The dam is raised to meet it.
+priv fn crown(mut l: Land, who: u8, rise: f32) {
+    for i in 0..N {
+        if l.dam[i] == who { l.ground[i] = most(l.ground[i], target_height(l, i, rise)) }
+    }
+}
+
+/// Whatever floods or spades did to the ground round a spring is put right with
+/// the dam, or it would leak for good.
+priv fn patch_rim(mut l: Land, pool: u32) {
+    let p = l.pools[pool.to_u64()]
+    let y0 = most(0.0, p.y - p.ry - 12.0).to_u64()
+    let y1 = least(207.0, p.y + p.ry + 12.0).to_u64()
+    let x0 = most(0.0, p.x - p.rx - 12.0)
+    let x1 = p.x + p.rx + 12.0
+    for i in y0 * W..y1 * W {
+        let x = (i % W).to_f32()
+        if x < x0 || x > x1 || l.dam[i] > 0 || l.kind[i] != CLAY { continue }
+        if l.pool[i].to_u32() == pool || l.first[i] > p.level - 0.1 { l.ground[i] = most(l.ground[i], l.first[i]) }
+    }
+}
+
+pub fn start_mending(mut w: World, s: u64) {
+    patch_rim(mut w.land, w.springs[s].pool)
+    w.springs[s].state = MENDING
+    w.springs[s].timer = 0.0
+    let sp = w.springs[s]
+    say(mut w, SAY_MEND, s.to_u32(), sp.cut_x, sp.cut_y, 0.0)
+}
+
+/// Read how much a spring holds and how much is crossing its dam.
+priv fn gauge(mut w: World, s: u64, brim: f32) {
+    let sp = w.springs[s]
+    let who = s.to_u8() + 1
+    let held: f32 = 0.0
+    let out: f32 = 0.0
+    let worn: f32 = 0.0
+    for i in 0..N {
+        if w.land.dam[i] == who { worn = most(worn, target_height(w.land, i, w.stats.rise) - w.land.ground[i]) }
+        if w.land.pool[i].to_u32() == sp.pool { held += w.land.water[i] }
+        if w.land.dam[i] == who && w.land.water[i] > 0.02 && w.land.pool[i].to_u32() != sp.pool {
+            out += w.land.speed[i] * w.land.water[i]
+        }
+    }
+    w.springs[s].held = held
+    w.springs[s].worn = worn
+    w.springs[s].out = sp.out + (out - sp.out) * 0.35
+    let _b = brim
+}
+
+/// Let water up through the floor of a basin until it stands at a height.
+pub fn pour(mut l: Land, pool: u32, rate: f32, top: f32) {
+    let p = l.pools[pool.to_u64()]
+    let each = rate * DT / most(p.area, 1.0)
+    let y0 = most(0.0, p.y - p.ry - 10.0).to_u64()
+    let y1 = least(207.0, p.y + p.ry + 10.0).to_u64()
+    for i in y0 * W..y1 * W {
+        if l.pool[i].to_u32() != pool || l.kind[i] == BANK { continue }
+        let g = l.ground[i]
+        if g < p.level - 0.15 && g + l.water[i] < top { l.water[i] += each }
+    }
+}
+
+/// Fill a basin to a height at once.
+pub fn fill_up(mut l: Land, pool: u32, top: f32) {
+    for i in 0..N {
+        if l.pool[i].to_u32() == pool && l.kind[i] != BANK { l.water[i] = most(l.water[i], top - l.ground[i]) }
+    }
+}
+
+/// A sudden heave: part of a full basin at once.
+priv fn surge(mut l: Land, pool: u32, top: f32, share: f32) {
+    for i in 0..N {
+        if l.pool[i].to_u32() == pool && l.kind[i] != BANK {
+            let room = top - l.ground[i] - l.water[i]
+            if room > 0.0 && l.ground[i] < top - 0.4 { l.water[i] += room * share }
+        }
+    }
+}
+
+priv fn jet(mut l: Land, who: u8) {
+    for i in W..N - W {
+        if l.dam[i] == who && l.water[i] > 0.05 && l.speed[i] > 0.8 {
+            l.fx[i] *= 1.02
+            l.fy[i] *= 1.02
+        }
+    }
+}
+
+/// A slab of dam round the notch drops at once.
+priv fn fall_in(mut l: Land, who: u8, x: f32, y: f32, r: f32) {
+    for i in 0..N {
+        if l.dam[i] != who { continue }
+        let dx = (i % W).to_f32() - x
+        let dy = (i / W).to_f32() - y
+        if dx.abs() < r && dy.abs() < 9.0 {
+            let drop = (l.ground[i] - l.bed[i]) * 0.72 * (1.0 - ramp(r * 0.6, r, dx.abs()))
+            l.ground[i] -= drop
+            l.mud[i] += drop * 0.5
+        }
+    }
+}
+
+/// Heap the dam back up. True once it stands.
+priv fn mend(mut l: Land, who: u8, rise: f32, k: f32, force: bool) -> bool {
+    let worst: f32 = 0.0
+    for i in 0..N {
+        if l.dam[i] != who { continue }
+        let p = l.pools[l.pool[i].to_u64()]
+        let _p = p
+        let to = target_height(l, i, rise)
+        let gap = to - l.ground[i]
+        if force {
+            l.ground[i] = to
+        } else if gap > 0.0 {
+            l.ground[i] += least(gap, k * 3.2)
+        } else {
+            l.ground[i] = to
+        }
+        worst = most(worst, to - l.ground[i])
+    }
+    worst < 0.02
+}
+
+/// The mended height of a dam column, raised crest included.
+pub fn target_height(l: Land, i: u64, rise: f32) -> f32 {
+    let f = l.first[i]
+    if rise <= 0.0 { return f }
+    let low = l.bed[i]
+    f + rise * sat((f - low - 0.5) / 1.2)
+}

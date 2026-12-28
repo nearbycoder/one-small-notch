@@ -1,0 +1,168 @@
+namespace sill
+
+// The whole surface the browser can touch. Everything else it may only read.
+
+@export("game_size") pub fn game_size() -> u32 { std.mem.size_of<World>().to_u32() }
+
+/// Start a new game in zeroed memory.
+@export("game_new") pub fn game_new(mut w: World, seed: u32) {
+    w.book.version = 1
+    w.book.seed = seed | 1
+    w.book.opened = 1
+    w.book.reach = 0
+    w.book.barrow = 20.0
+    // An old wheel has stood in this lip since before anyone remembers.
+    w.book.rigs[6] = RIG_WHEEL
+    w.mode = 0
+    refresh(mut w)
+    enter(mut w, 0)
+    fill_up(mut w.land, 0, brim_of(w, 0))
+    w.springs[0].state = READY
+    w.springs[0].held = w.springs[0].full
+}
+
+/// Wake a loaded book: check every number, then raise the ground.
+@export("game_wake") pub fn game_wake(mut w: World) -> u32 {
+    if w.book.version != 1 { return 0 }
+    mend_book(mut w)
+    refresh(mut w)
+    w.mode = 0
+    enter(mut w, w.book.reach)
+    1
+}
+
+@export("game_step") pub fn game_step(mut w: World, tool: u32, down: u32, x: f32, y: f32) {
+    use_hand(mut w, tool, down, x, y)
+    advance(mut w)
+}
+@export("game_look") pub fn game_look(mut w: World) { paint(mut w.land, has(w, SEAM)) }
+
+/// Paint a stowed reach into the look buffers, for the parts of the valley in
+/// the distance. Returns 0 if that reach has never been visited.
+@export("game_buy") pub fn game_buy(mut w: World, id: u32) -> u32 { if buy(mut w, id.to_u64()) { 1 } else { 0 } }
+@export("game_price") pub fn game_price(w: World, id: u32) -> f64 { price(w.book.rank, id.to_u64()) }
+@export("game_gate") pub fn game_gate(w: World, id: u32) -> u32 { gate(w, id.to_u64()) }
+
+/// Work out the stats with one more rank, for the shop's preview.
+@export("game_peek") pub fn game_peek(w: World, id: u32, mut out: Stats) {
+    let rank = w.book.rank
+    if id.to_u64() < UPGRADES { rank[id.to_u64()] += 1 }
+    out = stats_of(rank, w.book.year)
+}
+@export("game_place") pub fn game_place(mut w: World, lip: u32, kind: u32) -> u32 { if place(mut w, lip.to_u64(), kind) { 1 } else { 0 } }
+@export("game_tap") pub fn game_tap(mut w: World, lip: u32) {
+    let i = lip.to_u64()
+    if i >= LIPS { return }
+    if w.rigs[i].kind == RIG_GATE { toggle_gate(mut w, i) }
+    if w.rigs[i].kind == RIG_BUCKET && w.rigs[i].load > w.stats.bucket * 0.2 { tip(mut w, i) }
+    if w.rigs[i].kind == RIG_BEAVER && w.rigs[i].pose > 0.3 { burst(mut w, i, 1.6) }
+}
+@export("game_mend") pub fn game_mend(mut w: World, s: u32) {
+    let i = s.to_u64() % 4
+    if w.springs[i].state == LOOSED && w.springs[i].timer > 1.5 && has(w, MENDER) { start_mending(mut w, i) }
+}
+@export("game_valve") pub fn game_valve(mut w: World) -> u32 { if pull_valve(mut w) { 1 } else { 0 } }
+@export("game_travel") pub fn game_travel(mut w: World, reach: u32) -> u32 { if travel(mut w, reach) { 1 } else { 0 } }
+@export("game_lesson") pub fn game_lesson(w: World) -> f64 { lesson(w) }
+@export("game_can_dry") pub fn game_can_dry(w: World) -> u32 { if can_dry(w) { 1 } else { 0 } }
+@export("game_dry") pub fn game_dry(mut w: World, weather: u32) -> u32 { if dry_out(mut w, weather) { 1 } else { 0 } }
+@export("game_unswear") pub fn game_unswear(mut w: World) -> u32 { if unswear(mut w) { 1 } else { 0 } }
+@export("game_restore") pub fn game_restore(mut w: World) { restore_ground(mut w) }
+@export("game_last") pub fn game_last(mut w: World) -> u32 { if begin_last(mut w) { 1 } else { 0 } }
+@export("game_after") pub fn game_after(mut w: World) { after_last(mut w) }
+@export("game_valley") pub fn game_valley(mut w: World, seed: u32, trial: u32, par: u32) -> u32 { if open_valley(mut w, seed, trial, par) { 1 } else { 0 } }
+@export("game_leave_valley") pub fn game_leave_valley(mut w: World) { close_valley(mut w) }
+@export("game_judge") pub fn game_judge(mut w: World) -> u32 { judge_valley(mut w) }
+@export("game_stow") pub fn game_stow(mut w: World) { if w.mode == 0 { stow(mut w) } }
+@export("game_pace") pub fn game_pace(w: World) -> f64 { distant_pay(w) }
+@export("game_mult") pub fn game_mult(w: World) -> f32 { flood_mult(w) }
+@export("game_trace") pub fn game_trace(mut w: World, x: f32, y: f32) -> u32 { trace_road(mut w, x, y) }
+@export("game_crest") pub fn game_crest(w: World, s: u32, x: f32) -> f32 { crest_row(w.land, s.to_u8() + 1, x) }
+
+/// Remember that a line has been said. 1 the first time it's asked.
+@export("game_tell") pub fn game_tell(mut w: World, bit: u32) -> u32 {
+    let k = ((bit >> 5) & 3).to_u64()
+    let m = 1u32 << (bit & 31)
+    if w.book.told[k] & m != 0 { return 0 }
+    w.book.told[k] = w.book.told[k] | m
+    1
+}
+/// 0 not on the map yet, 1 drawn as a dry basin, 2 named and priced.
+@export("game_seen") pub fn game_seen(w: World, id: u32) -> u32 { seen(w, id.to_u64()) }
+/// The cheapest upgrade within sight that isn't owned yet, or 255.
+@export("game_next") pub fn game_next(w: World) -> u32 {
+    let best: u32 = 255
+    let low: f64 = 0.0
+    for i in 0..OLD_WAYS {
+        if gate(w, i) != 0 || seen(w, i) != 2 { continue }
+        let c = price(w.book.rank, i)
+        if best == 255 || c < low {
+            low = c
+            best = i.to_u32()
+        }
+    }
+    best
+}
+
+/// Pay for time away and return how much it was.
+@export("game_return") pub fn game_return(mut w: World, seconds: f64) -> f64 {
+    let v = away_pay(w, seconds)
+    w.book.marks += v
+    w.book.year_marks += v
+    w.book.life_marks += v
+    v
+}
+
+priv fn fair(x: f64) -> f64 { if x.is_finite() && x > 0.0 && x < 1.0e300 { x } else { 0.0 } }
+
+/// Nothing in a save is trusted: every rank, count and number is brought back
+/// inside the range the game could have produced.
+pub fn mend_book(mut w: World) {
+    w.book.opened = std.num.clamp(w.book.opened, 1, 4)
+    if w.book.reach >= w.book.opened { w.book.reach = 0 }
+    w.book.marks = fair(w.book.marks)
+    w.book.year_marks = fair(w.book.year_marks)
+    w.book.life_marks = fair(w.book.life_marks)
+    w.book.memory = fair(w.book.memory)
+    w.book.memory_total = fair(w.book.memory_total)
+    w.book.spade_spent = fair(w.book.spade_spent)
+    w.book.clock = fair(w.book.clock)
+    w.book.year_clock = fair(w.book.year_clock)
+    w.book.best_pay = fair(w.book.best_pay)
+    for i in 0..UPGRADES { if w.book.rank[i] > CARDS[i].top { w.book.rank[i] = CARDS[i].top } }
+    if w.book.rank[TORRENT] > 0 && w.book.rank[PATIENCE] > 0 { w.book.rank[PATIENCE] = 0 }
+    for r in 0..4u64 {
+        if w.book.task[r] > TASKS_EACH { w.book.task[r] = TASKS_EACH }
+        if !w.book.task_have[r].is_finite() { w.book.task_have[r] = 0.0 }
+        w.book.pace[r] = fair(w.book.pace[r])
+        w.stowed[r] = w.stowed[r] & 1
+    }
+    for i in 0..160u64 {
+        if w.book.rigs[i] > 4 { w.book.rigs[i] = 0 }
+        w.book.shut[i] = w.book.shut[i] & 1
+    }
+    for i in 0..12u64 {
+        if w.book.stars[i] > 3 { w.book.stars[i] = 0 }
+    }
+    for i in 0..16u64 { w.book.totals[i] = fair(w.book.totals[i]) }
+    w.book.finds = w.book.finds & 0xfff
+    if w.book.weather > 5 { w.book.weather = 0 }
+    if w.book.year > 9999 { w.book.year = 0 }
+    if !(w.book.barrow >= 0.0 && w.book.barrow <= 200.0) { w.book.barrow = 0.0 }
+    for i in 0..256u64 {
+        let p = w.book.plants[i]
+        if !(p.kind <= 3 && p.x >= 1.0 && p.x < 127.0 && p.y >= 1.0 && p.y < 206.0 && p.age >= 0.0 && p.age <= 1.0) { w.book.plants[i] = Plant {} }
+    }
+    for i in 0..106496u64 {
+        if !w.stow_ground[i].is_finite() { w.stow_ground[i] = 0.0 }
+        if !w.stow_water[i].is_finite() { w.stow_water[i] = 0.0 }
+        if !w.stow_moist[i].is_finite() { w.stow_moist[i] = 0.0 }
+        if !w.stow_green[i].is_finite() { w.stow_green[i] = 0.0 }
+        if !w.stow_rich[i].is_finite() { w.stow_rich[i] = 0.0 }
+    }
+}
+
+/// Paint one reach into the look buffers, then `game_wake` or `game_settle`
+/// brings the current one back. Used at start-up and after a dry year.
+@export("game_show") pub fn game_show(mut w: World, reach: u32) { show(mut w, reach) }
+@export("game_settle") pub fn game_settle(mut w: World, reach: u32) { enter(mut w, reach) }

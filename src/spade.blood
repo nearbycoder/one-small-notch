@@ -1,0 +1,265 @@
+namespace sill
+
+pub const SPADE: u32 = 0
+pub const HEAP: u32 = 1
+
+/// Move the hand and use what's in it. Long moves are walked column by column,
+/// so a fast drag cuts the same line as a slow one.
+pub fn use_hand(mut w: World, tool: u32, down: u32, x: f32, y: f32) {
+    let cx = std.f32.clamp(x, 1.0, 126.0)
+    let cy = std.f32.clamp(y, 1.0, 203.0)
+    w.bite = 0.0
+    if down == 1 {
+        let fresh = w.down == 0 || w.tool != tool
+        let fx = if fresh { cx } else { w.hand_x }
+        let fy = if fresh { cy } else { w.hand_y }
+        let dx = cx - fx
+        let dy = cy - fy
+        let d = (dx * dx + dy * dy).sqrt()
+        let steps = d.ceil().to_u64()
+        if steps == 0 {
+            stroke(mut w, tool, cx, cy, if fresh { 0.16 } else { 0.85 * DT })
+        }
+        for i in 0..least(steps.to_f32(), 60.0).to_u64() {
+            let t = (i + 1).to_f32() / steps.to_f32()
+            stroke(mut w, tool, fx + dx * t, fy + dy * t, 0.17 * d / steps.to_f32())
+        }
+    }
+    w.tool = tool
+    w.down = down
+    w.hand_x = cx
+    w.hand_y = cy
+}
+
+priv fn stroke(mut w: World, tool: u32, x: f32, y: f32, much: f32) {
+    if tool == SPADE {
+        dig(mut w, x, y, much * w.stats.dig, true)
+    } else {
+        heap(mut w, x, y, much * 1.5)
+    }
+}
+
+/// Take earth out under the spade. Returns the volume moved.
+pub fn dig(mut w: World, x: f32, y: f32, depth: f32, by_hand: bool) {
+    let c = y.round().to_u64() * W + x.round().to_u64()
+    let kind = w.land.kind[c]
+    let owner = w.land.dam[c].to_u64()
+    if kind == BANK && w.mode != 1 {
+        if w.tick % 20 == 0 { say(mut w, SAY_STONE, 0, x, y, 0.0) }
+        return
+    }
+    if kind == STONE || (kind != EARTH && kind != BERM && by_hand && !has(w, DITCH) && w.mode != 1) {
+        if w.tick % 20 == 0 { say(mut w, SAY_CLINK, if kind == STONE { 1 } else { 0 }, x, y, 0.0) }
+        return
+    }
+    if owner > 0 {
+        let st = w.springs[owner - 1].state
+        if st == MENDING { return }
+    }
+    // On a full dam the first pass bites down to just under the water line, so
+    // one honest stroke is always a notch.
+    let line: f32 = if owner > 0 && by_hand { brim_of(w, owner - 1) - 0.16 } else { 99.0 }
+    let eager = least(depth / (0.17 * w.stats.dig), 1.0) * 0.45
+    let r: f32 = 2.3
+    let moved: f32 = 0.0
+    let rich: f32 = 0.0
+    let clay: f32 = 0.0
+    let y0 = most(1.0, y - 3.0).to_u64()
+    let x0 = most(1.0, x - 3.0).to_u64()
+    for j in y0..y0 + 7 {
+        for i in x0..x0 + 7 {
+            if i >= W - 1 || j >= H - 4 { continue }
+            let n = j * W + i
+            let k = w.land.kind[n]
+            if k == STONE || (k == BANK && w.mode != 1) { continue }
+            if k == CLAY && by_hand && !has(w, DITCH) && w.mode != 1 { continue }
+            let dx = i.to_f32() - x
+            let dy = j.to_f32() - y
+            let t = 1.0 - ramp(0.7, r, (dx * dx + dy * dy).sqrt())
+            if t <= 0.0 { continue }
+            let hard = if k == CLAY { 0.42 } else { 1.0 }
+            let take = least(most(depth * t * hard, (w.land.ground[n] - line) * t * eager), w.land.ground[n] - w.land.bed[n])
+            if take <= 0.0 { continue }
+            w.land.ground[n] -= take
+            moved += take
+            if k == CLAY {
+                clay += take
+                rich += w.land.rich[n] * take
+                w.land.rich[n] = most(0.0, w.land.rich[n] - take)
+                w.land.green[n] = most(0.0, w.land.green[n] - take)
+            }
+            w.land.foam[n] *= 0.5
+        }
+    }
+    if line < 90.0 {
+        // The slot runs straight through the dam, whichever side of it the hand is on.
+        for j in most(1.0, y - 10.0).to_u64()..least(y + 11.0, 200.0).to_u64() {
+            for i in x0 + 2..x0 + 5 {
+                let n = j * W + i
+                if w.land.dam[n].to_u64() != owner { continue }
+                let take = (w.land.ground[n] - line) * eager * (if i == x0 + 3 { 2.0 } else { 1.1 })
+                if take > 0.0 {
+                    w.land.ground[n] -= take
+                    moved += take
+                }
+            }
+        }
+    }
+    if by_hand && clay > 0.0 { goal(mut w, GOAL_DITCH, clay) }
+    w.bite += moved
+    if w.mode != 3 { w.book.totals[0] += moved.to_f64() }
+    w.book.barrow = least(barrow_size(w), w.book.barrow + moved * 0.8)
+    if has(w, GOLD) && rich > 0.05 && roll(mut w.book.seed) < rich * 0.5 {
+        let v = earn(mut w, 14.0)
+        say(mut w, SAY_GOLD, 0, x, y, v)
+    }
+    burst_near(mut w, x, y)
+    if owner > 0 {
+        let s = owner - 1
+        let sp = w.springs[s]
+        if sp.state == FILLING || sp.state == READY {
+            if sp.dug == 0.0 {
+                w.springs[s].cut_x = x
+                w.springs[s].cut_y = y
+                w.springs[s].on_seam = 0
+                w.springs[s].strokes = 0
+                w.flood.hand = if by_hand { 1 } else { 0 }
+            }
+            if (x - sp.seam).abs() < 4.0 { w.springs[s].on_seam = 1 }
+            w.springs[s].cut_x += (x - w.springs[s].cut_x) * 0.12
+            w.springs[s].cut_y += (y - w.springs[s].cut_y) * 0.12
+            w.springs[s].dug += moved
+            if by_hand {
+                remember(mut w, s, x, y, depth)
+                if has(w, ECHO) { w.springs[s].echo = 2.0 }
+                if has(w, TWIN) {
+                    let p = w.land.pools[sp.pool.to_u64()]
+                    mirror(mut w, s, p.x * 2.0 - x, y, depth)
+                }
+            }
+        }
+    }
+}
+
+/// The far side of the dam answers with the same stroke, following the crest.
+priv fn mirror(mut w: World, s: u64, x: f32, y: f32, depth: f32) {
+    if x < 4.0 || x > 123.0 { return }
+    let who = s.to_u8() + 1
+    let sp = w.springs[s]
+    let here = crest_row(w.land, who, sp.cut_x)
+    let there = crest_row(w.land, who, x)
+    if here < 0.0 || there < 0.0 { return }
+    let before = w.springs[s].dug
+    let yy = std.f32.clamp(y + there - here, 2.0, 200.0)
+    let c = yy.round().to_u64() * W + x.round().to_u64()
+    if w.land.dam[c] == who { dig(mut w, x, yy, depth, false) }
+    // The twin is free: it doesn't count against a small notch.
+    w.springs[s].dug = before
+}
+
+/// Row where the dam stands highest in a column, or -1.
+pub fn crest_row(l: Land, who: u8, x: f32) -> f32 {
+    let c = std.f32.clamp(x, 1.0, 126.0).round().to_u64()
+    let best: f32 = -99.0
+    let row: f32 = -1.0
+    for j in 0..H {
+        let i = j * W + c
+        if l.dam[i] == who && l.first[i] > best {
+            best = l.first[i]
+            row = j.to_f32()
+        }
+    }
+    row
+}
+
+priv fn remember(mut w: World, s: u64, x: f32, y: f32, depth: f32) {
+    let n = w.springs[s].strokes.to_u64()
+    if n > 0 {
+        let k = (n - 1) * 3
+        let dx = x - w.springs[s].memo[k]
+        let dy = y - w.springs[s].memo[k + 1]
+        if dx * dx + dy * dy < 1.0 || n >= 24 {
+            w.springs[s].memo[k + 2] += depth
+            return
+        }
+    }
+    let k = n * 3
+    w.springs[s].memo[k] = x
+    w.springs[s].memo[k + 1] = y
+    w.springs[s].memo[k + 2] = depth
+    w.springs[s].strokes += 1
+}
+
+/// Cut a remembered notch again. Used by Second Thought and the Nodding Spade.
+pub fn replay(mut w: World, s: u64, best: bool, scale: f32) {
+    let n = if best { w.springs[s].kept } else { w.springs[s].strokes }
+    let before = w.springs[s].dug
+    for i in 0..n.to_u64() {
+        let k = i * 3
+        let x = if best { w.springs[s].keep[k] } else { w.springs[s].memo[k] }
+        let y = if best { w.springs[s].keep[k + 1] } else { w.springs[s].memo[k + 1] }
+        let d = if best { w.springs[s].keep[k + 2] } else { w.springs[s].memo[k + 2] }
+        if x > 1.0 && y > 1.0 { dig(mut w, x, y, d * scale, false) }
+    }
+    if !best && before > 0.0 { w.springs[s].dug = before }
+}
+
+pub fn barrow_size(w: World) -> f32 { if has(w, BARROW) { 90.0 } else { 0.0 } }
+
+/// Tip earth out of the barrow. On an open breach, this closes the dam.
+priv fn heap(mut w: World, x: f32, y: f32, much: f32) {
+    let c = y.round().to_u64() * W + x.round().to_u64()
+    let owner = w.land.dam[c].to_u64()
+    if owner > 0 {
+        let s = owner - 1
+        if w.springs[s].state == LOOSED && has(w, MENDER) && w.springs[s].timer > 0.6 { start_mending(mut w, s) }
+        return
+    }
+    if !has(w, BARROW) {
+        if w.tick % 20 == 0 { say(mut w, SAY_CLINK, 2, x, y, 0.0) }
+        return
+    }
+    let free = has(w, BRICK)
+    let y0 = most(1.0, y - 3.0).to_u64()
+    let x0 = most(1.0, x - 3.0).to_u64()
+    for j in y0..y0 + 7 {
+        for i in x0..x0 + 7 {
+            if i >= W - 1 || j >= H - 8 { continue }
+            let n = j * W + i
+            let k = w.land.kind[n]
+            if (k != CLAY && k != BERM) || w.land.dam[n] > 0 { continue }
+            let dx = i.to_f32() - x
+            let dy = j.to_f32() - y
+            let t = 1.0 - ramp(0.6, 2.4, (dx * dx + dy * dy).sqrt())
+            let top = w.land.pools[w.land.pool[n].to_u64()].level + 0.75
+            let add = least(much * t, top - w.land.ground[n])
+            if add <= 0.0 || (!free && w.book.barrow < add) { continue }
+            w.land.ground[n] += add
+            w.land.kind[n] = BERM
+            if !free { w.book.barrow -= add }
+            w.bite += add
+            goal(mut w, GOAL_BANKED, add)
+        }
+    }
+}
+
+/// Put a hand-worked patch, or the whole reach, back as it was found.
+pub fn restore_ground(mut w: World) {
+    for i in 0..N {
+        if w.land.kind[i] == BERM { w.land.kind[i] = CLAY }
+        if w.land.dam[i] == 0 { w.land.ground[i] = w.land.first[i] }
+    }
+}
+
+/// The Nodding Spade: when a spring is full it cuts the notch it was shown.
+pub fn nod(mut w: World, s: u64) {
+    if !(has(w, NOD) || has(w, APPRENTICE)) || w.mode != 0 { return }
+    let sp = w.springs[s]
+    if sp.pool == NONE || sp.state != READY || sp.dug > 0.0 || w.down == 1 { return }
+    // It waits, so a player who is about to cut always gets there first.
+    if sp.timer < 6.0 { return }
+    if sp.kept == 0 { return }
+    replay(mut w, s, true, 1.0)
+    say(mut w, SAY_NOD, s.to_u32(), sp.keep[0], sp.keep[1], 0.0)
+    w.springs[s].timer = 2.0
+}

@@ -1,0 +1,70 @@
+{
+"breach": {},
+"burst": {},
+"buy": {},
+"clink": {},
+"dig1": {},
+"dig2": {},
+"dig3": {},
+"duck": {},
+"fish": {},
+"frog": {},
+"goat": {},
+"gong": {},
+"hum": {
+"loop": 4.0
+},
+"i_boom": {},
+"i_cello": {
+"midi": 49.994
+},
+"i_clay": {},
+"i_flute": {
+"midi": 69.114
+},
+"i_gtr1": {
+"midi": 62.162
+},
+"i_gtr2": {
+"midi": 69.079
+},
+"i_kal": {
+"midi": 69.037
+},
+"i_shake": {},
+"map": {},
+"meadow": {
+"loop": 4.0
+},
+"mend": {},
+"open": {},
+"pipe": {},
+"rain": {
+"loop": 4.0
+},
+"roar": {
+"loop": 4.0
+},
+"sea": {
+"loop": 4.0
+},
+"shut": {},
+"siphon": {},
+"slump": {},
+"smash": {},
+"storm": {},
+"stream": {
+"loop": 4.0
+},
+"tap": {},
+"tip": {},
+"trickle": {
+"loop": 4.0
+},
+"wheel": {
+"loop": 4.0
+},
+"wind": {
+"loop": 4.0
+}
+}

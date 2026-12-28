@@ -1,0 +1,367 @@
+namespace sill
+
+/// The physical constants of a reach, set by upgrades and weather.
+@repr(C) @derive(Copy)
+pub struct Nature {
+    drag: f32 = 0.05
+    // How fast loose earth, hard clay and hand-built banks wear away.
+    earth_wear: f32 = 0.34
+    clay_wear: f32 = 0.0012
+    berm_wear: f32 = 0.16
+    // Dry ground takes this much depth before it is full.
+    thirst: f32 = 0.105
+    soak: f32 = 0.055
+    dry: f32 = 0.0085
+    // Basins lose this much depth each second.
+    leak: f32 = 0.011
+    grow: f32 = 0.16
+    // Extra growth on silt, fertile silt left behind, silt left as new ground.
+    loam: f32 = 0.0
+    rich: f32 = 0.0
+    build: f32 = 0.0
+    // Reeds on wet rims hold the ground.
+    root: f32 = 0.0
+    // Steepest wet earth will stand, per column.
+    stand: f32 = 0.5
+}
+
+/// What the ground did with the water in one step.
+@derive(Copy)
+pub struct Worked {
+    // Thirst quenched, counting rich ground and gardens for more.
+    drunk: f32 = 0.0
+    // Fast water, and new ground laid down.
+    rush: f32 = 0.0
+    laid: f32 = 0.0
+}
+
+/// Find how much of each row has anything moving in it. Everything outside
+/// those spans is dry and still, and the water passes skip it.
+priv fn find_spans(mut l: Land) {
+    let a: [u32; 208] = [0; 208]
+    let b: [u32; 208] = [0; 208]
+    for y in 0..H {
+        let row = y * W
+        let x0: u64 = 0
+        while x0 < W && l.water[row + x0] <= 0.0 { x0 += 1 }
+        if x0 == W { continue }
+        let x1 = W
+        while x1 > x0 && l.water[row + x1 - 1] <= 0.0 { x1 -= 1 }
+        a[y] = x0.to_u32()
+        b[y] = x1.to_u32()
+    }
+    for y in 0..H - 1 {
+        // A face moves water if either side has some, so look one row down
+        // and one column to the left.
+        let from: u32 = 0
+        let to: u32 = 0
+        if b[y] > 0 {
+            from = a[y]
+            to = b[y]
+        }
+        if b[y + 1] > 0 {
+            from = if to > 0 && from < a[y + 1] { from } else { a[y + 1] }
+            to = if to > b[y + 1] { to } else { b[y + 1] }
+        }
+        if to > 0 {
+            if from > 0 { from -= 1 }
+            if to > 127 { to = 127 }
+        }
+        // Still the faces the water has left since last time.
+        let row = y * W
+        for x in l.span0[y].to_u64()..l.span1[y].to_u64() {
+            if x < from.to_u64() || x >= to.to_u64() {
+                l.fx[row + x] = 0.0
+                l.fy[row + x] = 0.0
+            }
+        }
+        l.span0[y] = from
+        l.span1[y] = to
+    }
+}
+
+/// The span of row `y` together with its neighbours above and below, a column
+/// wider each way: everywhere this step's water can have reached.
+@inline(always)
+priv fn reach_of(l: Land, y: u64) -> (u64, u64) {
+    let from = 200u32
+    let to: u32 = 0
+    for k in 0..3u64 {
+        if y + k < 1 || y + k > H { continue }
+        let r = y + k - 1
+        if l.span1[r] == 0 { continue }
+        if l.span0[r] < from { from = l.span0[r] }
+        if l.span1[r] > to { to = l.span1[r] }
+    }
+    if to == 0 { return (0, 0) }
+    (if from > 0 { from.to_u64() - 1 } else { 0 }, least((to + 1).to_f32(), 127.0).to_u64())
+}
+
+/// Shallow water as virtual pipes. Each column pushes on its right and lower
+/// neighbour. The flow depth across a face is the higher surface over the
+/// higher ground, so a rim works as a weir.
+@overflow(wrap)
+pub fn push_water(mut l: Land, drag: f32) {
+    let k = DT * GRAVITY / CELL
+    find_spans(mut l)
+    for y in 0..H - 1 {
+        let row = y * W
+        for x in l.span0[y].to_u64()..l.span1[y].to_u64() {
+            let i = row + x
+            let g = l.ground[i]
+            let d = l.water[i]
+            let e = l.water[i + 1]
+            let f = l.water[i + W]
+            if d + e > 0.0002 {
+                let q = l.fx[i]
+                if x > 0 && y > 0 { q += (l.fx[i - 1] + l.fx[i + 1] + l.fx[i - W] + l.fx[i + W] - 4.0 * q) * 0.055 }
+                l.fx[i] = face(g, d, l.ground[i + 1], e, q, k, drag)
+            } else {
+                l.fx[i] = 0.0
+            }
+            if d + f > 0.0002 {
+                let q = l.fy[i]
+                if x > 0 && y > 0 { q += (l.fy[i - 1] + l.fy[i + 1] + l.fy[i - W] + l.fy[i + W] - 4.0 * q) * 0.055 }
+                l.fy[i] = face(g, d, l.ground[i + W], f, q, k, drag)
+            } else {
+                l.fy[i] = 0.0
+            }
+        }
+    }
+}
+
+@inline(always)
+priv fn face(ga: f32, da: f32, gb: f32, db: f32, q: f32, k: f32, drag: f32) -> f32 {
+    let sa = ga + da
+    let sb = gb + db
+    let deep = most(sa, sb) - most(ga, gb)
+    if deep <= 0.0004 { return 0.0 }
+    let next = (q * 0.997 + k * (sa - sb) * deep) / (1.0 + drag * DT / (deep * deep + 0.004))
+    let cap = deep * 5.4
+    if next > cap { cap } else if next < 0.0 - cap { 0.0 - cap } else { next }
+}
+
+/// Move water and what it carries. A column that is asked for more than it
+/// has gives every face the same smaller share.
+@overflow(wrap)
+pub fn move_water(mut l: Land) -> f32 {
+    let k = DT / CELL
+    for y in 0..H - 1 {
+        let row = y * W
+        let span = reach_of(l, y)
+        for x in span.0..span.1 {
+            let i = row + x
+            let d = l.water[i]
+            if d <= 0.0 && l.fx[i] >= 0.0 && l.fy[i] >= 0.0 {
+                l.spare[i] = 0.0
+                continue
+            }
+            let out = most(l.fx[i], 0.0) + most(l.fy[i], 0.0)
+            if x > 0 { out += most(0.0 - l.fx[i - 1], 0.0) }
+            if y > 0 { out += most(0.0 - l.fy[i - W], 0.0) }
+            out = out * k
+            l.spare[i] = if out > d { if out > 0.0 { d / out } else { 0.0 } } else { 1.0 }
+        }
+        l.spare[row + W - 1] = 1.0
+    }
+    for x in 0..W { l.spare[(H - 1) * W + x] = 1.0 }
+    for y in 0..H - 1 {
+        let row = y * W
+        for x in l.span0[y].to_u64()..l.span1[y].to_u64() {
+            let i = row + x
+            let q = l.fx[i]
+            if q != 0.0 {
+                let from = if q > 0.0 { i } else { i + 1 }
+                let to = if q > 0.0 { i + 1 } else { i }
+                q = q * l.spare[from]
+                l.fx[i] = q
+                let v = q.abs() * k
+                let share = if l.water[from] > 0.0001 { least(v / l.water[from], 1.0) } else { 0.0 }
+                let m = l.mud[from] * share
+                l.water[from] -= v
+                l.water[to] += v
+                l.mud[from] -= m
+                l.mud[to] += m
+            }
+            let r = l.fy[i]
+            if r != 0.0 {
+                let from = if r > 0.0 { i } else { i + W }
+                let to = if r > 0.0 { i + W } else { i }
+                r = r * l.spare[from]
+                l.fy[i] = r
+                let v = r.abs() * k
+                let share = if l.water[from] > 0.0001 { least(v / l.water[from], 1.0) } else { 0.0 }
+                let m = l.mud[from] * share
+                l.water[from] -= v
+                l.water[to] += v
+                l.mud[from] -= m
+                l.mud[to] += m
+            }
+        }
+    }
+    // The last two rows are the edge of the world.
+    let left: f32 = 0.0
+    for i in (H - 2) * W..N {
+        left += l.water[i]
+        l.water[i] = 0.0
+        l.mud[i] = 0.0
+    }
+    left
+}
+
+/// Soaking, growth, wear and settling for every column.
+@overflow(wrap)
+pub fn work_ground(mut l: Land, n: Nature, rich_pay: f32, garden: f32, open: [u32; 8], full: bool) -> Worked {
+    let done = Worked {}
+    let worth: [f32; 24] = [1.0; 24]
+    let leak: [f32; 24] = [n.leak * DT; 24]
+    for p in 0..POOLS {
+        if l.pools[p].shape == 2 { worth[p] = garden }
+        if l.pools[p].shape == 3 { leak[p] = 0.0 }
+    }
+    for y in 1..H - 2 {
+        let row = y * W
+        let span = if full { (1u64, W - 1) } else { reach_of(l, y) }
+        for x in most(span.0.to_f32(), 1.0).to_u64()..span.1 {
+            let i = row + x
+            let d = l.water[i]
+            let m = l.moist[i]
+            if d <= 0.00001 {
+                l.water[i] = 0.0
+                l.mud[i] = 0.0
+                if l.speed[i] != 0.0 { l.speed[i] = 0.0 }
+                // Dry ground changes slowly. Every fourth step is often enough.
+                if full {
+                    if l.foam[i] > 0.0 { l.foam[i] = most(0.0, l.foam[i] - 0.12) }
+                    if m > 0.0 { l.moist[i] = most(0.0, m - n.dry * DT * 4.0) }
+                }
+                continue
+            }
+            // Speed at the centre from the four faces.
+            let qx = (l.fx[i] + l.fx[i - 1]) * 0.5
+            let qy = (l.fy[i] + l.fy[i - W]) * 0.5
+            let v = (qx * qx + qy * qy).sqrt() / most(d, 0.03)
+            l.speed[i] = v
+            let kind = l.kind[i]
+            let loose = open[l.dam[i].to_u64() & 7] == 1
+            let p = l.pool[i].to_u64() % POOLS
+            let r = l.rich[i]
+            if m < 1.0 {
+                let take = least(d, n.soak * (1.02 - m) * DT * 4.0)
+                d -= take
+                let gain = least(1.0 - m, take / n.thirst)
+                l.moist[i] = m + gain
+                if kind != EARTH && l.pools[p].shape != 3 { done.drunk += gain * worth[p] * (1.0 + r * rich_pay) }
+            }
+            d = most(0.0, d - leak[p])
+            let g = l.green[i]
+            if m > 0.4 && g < 1.0 && l.pools[p].shape != 3 && (kind == CLAY || kind == BERM) {
+                l.green[i] = least(1.0, g + n.grow * DT * (0.15 + g) * (1.0 + r * n.loam))
+            }
+            if v > 1.6 && d > 0.03 { done.rush += (v - 1.6) * least(d, 0.6) }
+            // Fast water picks ground up, slow water puts it down.
+            if loose && kind == EARTH && d > 0.004 && v > 0.12 && v <= 1.6 {
+                // Even a trickle carries loose earth away. This is how a notch opens.
+                let bite = least(n.earth_wear * (0.35 + v) * DT * 0.8, l.ground[i] - l.bed[i])
+                if bite > 0.0 {
+                    l.ground[i] -= bite
+                    l.mud[i] += bite * 0.5
+                }
+            } else if v > 0.9 && d > 0.012 {
+                let wear: f32 = 0.0
+                if kind == EARTH {
+                    if loose { wear = n.earth_wear * (0.8 + r * 1.2) }
+                } else if kind == BERM {
+                    wear = n.berm_wear * (1.0 - g * n.root)
+                } else if kind == CLAY {
+                    wear = n.clay_wear * (1.0 - g * (0.4 + 0.6 * n.root))
+                }
+                let bite = least(wear * (v - 0.9) * (0.25 + least(d, 0.8)) * DT, l.ground[i] - l.bed[i])
+                if bite > 0.0 {
+                    l.ground[i] -= bite
+                    l.mud[i] += bite
+                }
+            }
+            let mud = l.mud[i]
+            if mud > 0.0 {
+                let fall = mud * least(1.0, DT * (0.25 + 1.1 / (1.0 + v * 3.0)))
+                l.mud[i] = mud - fall
+                if kind != EARTH && kind != BANK {
+                    if n.rich > 0.0 { l.rich[i] = least(1.0, r + fall * 2.6) }
+                    if n.build > 0.0 && kind != STONE {
+                        let room = l.pools[p].level - 0.12 - l.ground[i]
+                        let lay = least(fall * n.build, most(0.0, room))
+                        l.ground[i] += lay
+                        done.laid += lay
+                    }
+                }
+            }
+            // Foam gathers where fast water meets slow.
+            let clash = (l.fx[i - 1] - l.fx[i] + l.fy[i - W] - l.fy[i]).abs() * 1.7 + most(0.0, v - 2.2) * 0.35
+            l.foam[i] = most(l.foam[i] * 0.965, sat(clash * 0.8))
+            l.water[i] = d
+        }
+    }
+    done
+}
+
+/// Undercut earth slumps until it can stand. This is what widens a breach.
+@overflow(wrap)
+pub fn slump(mut l: Land, stand: f32, open: [u32; 8]) {
+    for y in 2..H - 3 {
+        let row = y * W
+        for x in 2..W - 2 {
+            let i = row + x
+            if l.kind[i] != EARTH || open[l.dam[i].to_u64() & 7] == 0 { continue }
+            let g = l.ground[i]
+            if g <= l.bed[i] + 0.01 { continue }
+            for side in 0..4u64 {
+                let j = match side { 0 => i - 1, 1 => i + 1, 2 => i - W, _ => i + W }
+                if l.water[j] < 0.02 || l.speed[j] < 0.6 { continue }
+                let over = g - l.ground[j] - stand
+                if over > 0.0 {
+                    let fall = least(over * 0.12, g - l.bed[i])
+                    l.ground[i] -= fall
+                    // Most of it is carried off, the rest chokes the notch a moment.
+                    l.mud[j] += fall
+                    if l.kind[j] == EARTH { l.ground[j] += fall * 0.35 }
+                    break
+                }
+            }
+        }
+    }
+}
+
+/// Interleave what the renderer needs. Dry columns beside water borrow their
+/// neighbour's surface, a little lower, so shorelines cross the ground cleanly.
+@overflow(wrap)
+pub fn paint(mut l: Land, seams: bool) {
+    for y in 0..H {
+        for x in 0..W {
+            let i = y * W + x
+            let g = l.ground[i]
+            let d = l.water[i]
+            let s = g + d
+            if d < 0.004 {
+                let near: f32 = -999.0
+                if x > 0 && l.water[i - 1] >= 0.004 { near = most(near, l.ground[i - 1] + l.water[i - 1]) }
+                if x + 1 < W && l.water[i + 1] >= 0.004 { near = most(near, l.ground[i + 1] + l.water[i + 1]) }
+                if y > 0 && l.water[i - W] >= 0.004 { near = most(near, l.ground[i - W] + l.water[i - W]) }
+                if y + 1 < H && l.water[i + W] >= 0.004 { near = most(near, l.ground[i + W] + l.water[i + W]) }
+                s = least(g - 0.02, most(near, g - 1.2))
+            }
+            let k = i * 4
+            let deep = most(d, 0.03)
+            let left: f32 = if x > 0 { l.fx[i - 1] } else { 0.0 }
+            let over: f32 = if y > 0 { l.fy[i - W] } else { 0.0 }
+            l.look_a[k] = g
+            l.look_a[k + 1] = s
+            l.look_a[k + 2] = (l.fx[i] + left) * 0.5 / deep
+            l.look_a[k + 3] = (l.fy[i] + over) * 0.5 / deep
+            l.look_b[k] = if seams && l.dam[i] > 0 { most(l.moist[i], l.rich[i] * 0.9) } else { l.moist[i] }
+            l.look_b[k + 1] = l.green[i]
+            l.look_b[k + 2] = l.foam[i]
+            l.look_b[k + 3] = if d > 0.004 { l.mud[i] / most(d, 0.05) } else if l.dam[i] > 0 { 0.0 } else { l.rich[i] }
+        }
+    }
+}

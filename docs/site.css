@@ -1,0 +1,69 @@
+@font-face{font-family:Federo;src:url(play/fonts/federo.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Sans;font-weight:500;src:url(play/fonts/alegreya-500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Sans;font-weight:700;src:url(play/fonts/alegreya-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Sans;font-weight:800;src:url(play/fonts/alegreya-800.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;margin:0}
+html{background:#a8452c;scroll-behavior:smooth}
+body{font:500 19px/1.45 Sans,"Segoe UI",system-ui,sans-serif;color:#fdeed6;overflow-x:hidden;-webkit-text-size-adjust:100%}
+img,video,canvas{display:block;max-width:100%}
+a{color:inherit;text-decoration-thickness:2px;text-underline-offset:3px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 7px #0b5257}
+.skip{position:absolute;left:-999px;top:0;background:#fff;color:#4a1a0e;padding:12px;z-index:9}.skip:focus{left:8px}
+h1,h2,h3{font-family:Federo,serif;font-weight:400;line-height:1.02;text-wrap:balance}
+.btn{display:inline-block;font:400 23px/1 Federo;padding:15px 26px 16px;min-height:52px;background:#4a1a0ee6;color:#fdeed6;text-decoration:none;border-radius:5px 5px 18px 5px;transition:transform .15s,background .2s}
+.btn:hover{background:#6b2c1c;transform:translateY(-2px)}.btn.main{background:linear-gradient(#2cc9b6,#138a83);color:#042b2e}.btn.main:hover{background:linear-gradient(#5ce0cd,#189a92)}
+/* The top of the stair */
+#hero{position:relative;height:100svh;min-height:560px;max-height:1200px;overflow:hidden;background:#b96a4c}
+#still,#live{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#live{opacity:0;transition:opacity 1s;touch-action:pan-y}#live.on{opacity:1}
+#hero::after{content:"";position:absolute;inset:0 30% 0 0;background:radial-gradient(ellipse at 12% 30%,#3b1208b8,#3b120800 68%);pointer-events:none}
+.name{z-index:1;position:absolute;left:clamp(18px,4.5vw,72px);top:clamp(16px,5vh,60px);text-shadow:0 2px 0 #7c2f1c88,0 1px 14px #3b1208cc;pointer-events:none}
+.name a{pointer-events:auto;text-shadow:none}
+.name h1{font-size:clamp(58px,12.5vmin,142px);line-height:.86;letter-spacing:-.01em}
+.name h1 span{display:block}.name h1 span:nth-child(2){font-size:.66em;margin:.06em 0 .02em .62em}
+.name p{font-weight:700;font-size:clamp(18px,2.4vmin,25px);margin:16px 0}.name .fine{font-size:17px}
+.go{display:flex;gap:10px;flex-wrap:wrap}
+#cut{z-index:1;position:absolute;right:clamp(16px,4vw,60px);bottom:clamp(70px,13vh,130px);background:#fbeccb;color:#4a1a0e;padding:13px 20px;border-radius:3px 16px 3px 3px;font-weight:700;box-shadow:0 5px 0 #5a241466;transition:transform .15s,opacity .4s;min-height:52px}
+#cut b{font:400 24px Federo;color:#0b6468;margin-left:6px}#cut:hover{transform:rotate(-1.2deg) translateY(-2px)}#cut[hidden]{display:none}
+/* Steps: a lip of clay with a basin in it, which fills when the water arrives */
+.step{position:relative;height:150px;margin-top:-1px;z-index:2}
+.lip{position:absolute;inset:0;width:100%;height:100%}
+#hero+main .step:first-child{margin-top:-74px}
+.floor{position:relative;padding:30px max(20px,calc(50vw - 590px)) 70px;color:#3b1208;background:#d98a63;transition:background-color 2.4s}
+.floor::before{content:"";position:absolute;inset:0;background:url(media/clay.jpg) 0 0/640px;mix-blend-mode:multiply;opacity:.5;pointer-events:none}
+.floor>*{position:relative}
+.floor.wet{background:#a9ad55}
+.floor h2{font-size:clamp(34px,5vw,60px);color:#4a1408;margin-bottom:22px;max-width:18em}
+.floor.wet h2{color:#0f3d2a}
+#film{width:100%;height:auto;aspect-ratio:16/9;background:#2a100b;border-radius:4px;box-shadow:0 10px 0 #7c2f1c55}
+.under{margin-top:14px;max-width:46em;font-weight:700}
+.three{display:grid;grid-template-columns:repeat(12,1fr);gap:26px 30px}.three h2{grid-column:1/-1;margin:0}
+.three article{grid-column:span 5}.three article:nth-of-type(1){grid-column:1/8}.three article:nth-of-type(2){grid-column:8/13;margin-top:70px}.three article:nth-of-type(3){grid-column:3/10}
+.three img,.shots img{width:100%;height:auto;border-radius:3px;box-shadow:0 7px 0 #7c2f1c55}
+.three h3{font-size:32px;margin:16px 0 4px;color:#7c1f0c}.floor.wet h3{color:#0b5257}
+.folk{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}.folk h2,.folk .lead{grid-column:1/-1}.folk h2{margin:0}.lead{font-size:22px;max-width:36em}
+figure img{width:100%;height:auto;border-radius:48% 52% 50% 50%/52% 48% 52% 48%;border:7px solid #7c2f1c;background:#a8452c}
+figure:nth-of-type(2){margin-top:34px}figure:nth-of-type(3){margin-top:12px}
+figcaption{padding:12px 6px 0;text-align:center}
+.say{display:block;margin:7px auto 0;background:#fbeccb;color:#33180f;font-weight:700;padding:11px 16px;border-radius:16px 16px 16px 3px;min-height:46px;box-shadow:0 3px 0 #7c2f1c55}.say:hover{background:#fff}.say.on{background:#22b8a7;color:#042b2e}
+.shots{display:grid;grid-auto-flow:column;grid-auto-columns:min(760px,86vw);gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:20px}.shots img{scroll-snap-align:start}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:22px}.facts dt{font:400 62px/1 Federo;color:#0b5257}.facts dd{margin:0;font-weight:700;line-height:1.2}
+table{border-collapse:collapse;width:100%;font-weight:700}th,td{text-align:left;padding:12px 14px 12px 0;border-bottom:2px solid #7c2f1c44;vertical-align:top}thead th{color:#7c1f0c;font:400 22px Federo}tbody th{font:400 22px Federo}
+/* The bottom */
+#seabed{position:relative;min-height:820px;background:linear-gradient(#e9cfae,#e2bd98 30%,#c98f6c);color:#3b1208;overflow:hidden}
+#sea{position:absolute;inset:0;width:100%;height:100%}
+#light{position:absolute;right:max(5vw,calc(50vw - 560px));bottom:110px;width:190px;height:520px;padding:0}#light svg{height:100%;overflow:visible}
+.beam{fill:#ffe9a6;opacity:0;transition:opacity 1s;transform-origin:60px 58px}.lamp{fill:#6b5a55;transition:fill .6s}
+#seabed.lit .beam{opacity:.55;animation:sweep 9s ease-in-out infinite}#seabed.lit .lamp{fill:#fff3bd}
+@keyframes sweep{50%{transform:rotate(-9deg)}}
+#jar{position:absolute;left:max(4vw,calc(50vw - 590px));bottom:70px;width:62px;height:80px;padding:0;transform:rotate(9deg)}.brine{fill:#2bbfae}#jar.gone .brine{opacity:0}
+.end{position:relative;padding:110px 20px 0;margin:0 max(0px,calc(50vw - 590px));max-width:640px}.end h2{font-size:clamp(40px,6vw,74px);color:#4a1408}.end p{margin-top:16px;font-weight:700}.end .fine{font-size:17px;font-weight:500;color:#33180f}
+#seabed.full{color:#04282b}#seabed.full .end h2,#seabed.full .end .fine{color:#04282b}
+#pipe{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);background:#2a100bf2;color:#fdeed6;border-radius:24px;padding:12px 22px;font-weight:700;opacity:0;transition:.3s;pointer-events:none;max-width:92vw;z-index:8}#pipe.on{opacity:1;transform:translate(-50%,0)}
+#pipe b{font:400 20px Federo;color:#f0ad3c;margin-right:8px}
+@media (max-width:800px){#hero::after{inset:0;background:linear-gradient(#3b1208a8,#3b120800 62%)}body{font-size:18px}.three article:nth-of-type(n){grid-column:1/-1;margin:0}.folk{grid-template-columns:1fr}figure:nth-of-type(n){margin:0;display:grid;grid-template-columns:130px 1fr;align-items:center;gap:14px}figcaption{text-align:left}.say{margin-left:0;text-align:left}.facts{grid-template-columns:1fr 1fr}
+ table,tbody,tr,td,th{display:block}thead{display:none}td{border:0;padding:2px 0}tbody th{border:0;padding:16px 0 2px;color:#7c1f0c}td:nth-child(2)::before{content:"Dig: "}td:nth-child(3)::before{content:"Look: "}td:nth-child(4)::before{content:"Map: "}
+ #cut{left:18px;right:auto;bottom:96px}#light{width:120px;height:330px;bottom:60px;right:0}.end{padding-top:60px}#seabed{min-height:1000px}.step{height:120px}#jar{bottom:40px}}
+@media (max-height:480px) and (orientation:landscape){.name h1{font-size:54px}.name p{margin:8px 0;font-size:17px}.btn{padding:10px 18px;min-height:46px}.name .fine{display:none}#cut{bottom:86px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition-duration:.01s!important}}

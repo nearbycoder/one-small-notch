@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>One Small Notch</title>
+<meta name="description" content="Cut one small notch. Let the water do the rest.">
+<meta name="theme-color" content="#5a2318">
+<link rel="icon" href="../media/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="preload" href="game.wasm" as="fetch" crossorigin>
+<link rel="stylesheet" href="ui/game.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" role="application" aria-label="The valley. Drag the spade across the dam. With the keyboard, arrow keys move the spade and Space digs."></canvas>
+<div id="pops" aria-hidden="true"></div>
+<main id="hud" hidden>
+  <section id="purse" aria-label="Marks and task">
+    <div id="marks"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9h9l3 12h4l3-12h9v18H2z"/><path class="w" d="M13 9h6l-2 9h-2z"/></svg><b id="count">0</b><span id="rate"></span></div>
+    <div id="task"><h2 id="taskname"></h2><p id="taskhow"></p><div class="ditch" id="taskbar" role="progressbar" aria-label="Task progress" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+  </section>
+  <section id="flood" aria-hidden="true"><div id="mult">×1</div><div id="links"><b>0</b> in a row</div><div id="paid"></div></section>
+  <div id="receipt" role="status"></div>
+  <nav id="corner" aria-label="Menu"><button id="look" class="knob" aria-label="Look down the stair"></button><button id="mute" class="knob" aria-label="Sound on"></button><button id="menu" class="knob" aria-label="Menu"></button></nav>
+  <nav id="stair" aria-label="Reaches" hidden></nav>
+  <nav id="tools" aria-label="Tools"></nav>
+  <button id="mapbtn"><span class="unseen">Open Grandmother's map. </span><span class="ring"></span><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 12l11-4 14 5 11-4v28l-11 4-14-5-11 4z"/><path class="ink" d="M12 18c6 0 5 8 11 8s4 7 12 6M23 26c4-1 5-6 11-7"/></svg><em id="badge" hidden></em><span id="next"><small>Next</small><b></b><i></i></span></button>
+  <div id="hint" aria-live="polite"></div>
+</main>
+<div id="caption" role="status" aria-live="polite" hidden><b></b><span></span></div>
+<main id="title">
+  <h1><span>One</span> <span>Small</span> <span>Notch</span></h1>
+  <p id="tag">Cut one small notch. Let the water do the rest.</p>
+  <div id="titlebtns"></div>
+  <p id="titlehint"></p>
+</main>
+<div id="loading"><div class="basin"><i></i></div><p>Filling the spring</p></div>
+<div id="sheets"></div>
+<div id="fade" aria-hidden="true"></div>
+<noscript><p style="padding:2rem;color:#fff">One Small Notch needs JavaScript and WebGL 2.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

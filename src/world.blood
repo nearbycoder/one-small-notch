@@ -1,0 +1,325 @@
+namespace sill
+
+// Springs move through these states.
+pub const FILLING: u32 = 0
+pub const READY: u32 = 1
+pub const LOOSED: u32 = 2
+pub const MENDING: u32 = 3
+
+/// A spring or hoarded pond behind its dam.
+@repr(C) @derive(Copy)
+pub struct Spring {
+    pool: u32 = 255
+    state: u32 = 0
+    held: f32 = 0.0
+    full: f32 = 1.0
+    timer: f32 = 0.0
+    // Water crossing the dam, and earth moved by hand since it last filled.
+    out: f32 = 0.0
+    // The deepest gouge in the dam below its mended height.
+    worn: f32 = 0.0
+    dug: f32 = 0.0
+    cut_x: f32 = 0.0
+    cut_y: f32 = 0.0
+    // Where the dam is weakest this time.
+    seam: f32 = 0.0
+    seam_y: f32 = 0.0
+    on_seam: u32 = 0
+    swell: f32 = 0.0
+    count: u32 = 0
+    cellar: f32 = 0.0
+    echo: f32 = 0.0
+    hum: f32 = 0.0
+    // The strokes of the latest notch, and of the best one.
+    strokes: u32 = 0
+    memo: [f32; 72] = [0.0; 72]
+    kept: u32 = 0
+    keep: [f32; 72] = [0.0; 72]
+    keep_pay: f64 = 0.0
+}
+
+/// One release from the first drop to the last.
+@repr(C) @derive(Copy)
+pub struct Flood {
+    on: u32 = 0
+    age: f32 = 0.0
+    quiet: f32 = 0.0
+    dug: f32 = 0.0
+    thrift: f32 = 1.0
+    bonus: f32 = 1.0
+    links: u32 = 0
+    link_time: f32 = 0.0
+    pay: f64 = 0.0
+    soaked: f32 = 0.0
+    far: f32 = 0.0
+    basins: u32 = 0
+    spills: u32 = 0
+    spring: u32 = 0
+    hand: u32 = 0
+    storm: u32 = 0
+    freshet: u32 = 0
+}
+
+/// A machine standing in a lip.
+@repr(C) @derive(Copy)
+pub struct Rig {
+    // 0 empty, 1 wheel, 2 gate, 3 bucket, 4 beavers.
+    kind: u32 = 0
+    // Wheel turn, gate height, bucket tilt or stick dam, by kind.
+    pose: f32 = 0.0
+    speed: f32 = 0.0
+    load: f32 = 0.0
+    timer: f32 = 0.0
+    shut: u32 = 0
+    used: u32 = 0
+}
+
+/// Copper pipe from a cistern to the garden above it.
+@repr(C) @derive(Copy)
+pub struct Pipe {
+    a: u32 = 0
+    b: u32 = 0
+    on: u32 = 0
+    flow: f32 = 0.0
+}
+
+/// Something carried by the water.
+@repr(C) @derive(Copy)
+pub struct Float {
+    // 0 none, 1 pod, 2 duck, 3 goat, 4 boulder, 5 find, 6 house.
+    kind: u32 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    vx: f32 = 0.0
+    vy: f32 = 0.0
+    wet: f32 = 0.0
+    dry: f32 = 0.0
+    turn: f32 = 0.0
+    which: u32 = 0
+    mood: u32 = 0
+}
+
+/// A tree grown from a pod.
+@repr(C) @derive(Copy)
+pub struct Plant {
+    kind: u32 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    age: f32 = 0.0
+    drank: u32 = 0
+}
+
+/// News for the renderer and the band.
+@repr(C) @derive(Copy)
+pub struct Signal {
+    kind: u32 = 0
+    which: u32 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    value: f64 = 0.0
+}
+
+/// Everything a save keeps besides the ground itself.
+@repr(C)
+pub struct Book {
+    version: u32 = 1
+    seed: u32 = 90210
+    reach: u32 = 0
+    opened: u32 = 1
+    marks: f64 = 0.0
+    year_marks: f64 = 0.0
+    life_marks: f64 = 0.0
+    memory: f64 = 0.0
+    memory_total: f64 = 0.0
+    spade_spent: f64 = 0.0
+    clock: f64 = 0.0
+    year_clock: f64 = 0.0
+    rank: [u32; 96] = [0; 96]
+    // Progress through each reach's list of work.
+    task: [u32; 4] = [0; 4]
+    task_have: [f32; 4] = [0.0; 4]
+    year: u32 = 0
+    weather: u32 = 0
+    finds: u32 = 0
+    floods: u32 = 0
+    best_links: u32 = 0
+    best_far: f32 = 0.0
+    best_pay: f64 = 0.0
+    // Pay per second each reach managed at its best, for when you're elsewhere.
+    pace: [f64; 4] = [0.0; 4]
+    // Machines per reach and lip, and whether gates are shut.
+    rigs: [u32; 160] = [0; 160]
+    shut: [u32; 160] = [0; 160]
+    barrow: f32 = 20.0
+    won: u32 = 0
+    told: [u32; 4] = [0; 4]
+    stars: [u32; 12] = [0; 12]
+    totals: [f64; 16] = [0.0; 16]
+    plants: [Plant; 256] = [Plant {}; 256]
+}
+
+@repr(C)
+pub struct World {
+    book: Book = Book {}
+    stats: Stats = Stats {}
+    nature: Nature = Nature {}
+    clock: f32 = 0.0
+    tick: u32 = 0
+    // 0 the valley, 1 the last flood, 2 the sea is back, 3 a seeded valley.
+    mode: u32 = 0
+    springs: [Spring; 4] = [Spring {}; 4]
+    flood: Flood = Flood {}
+    last: Flood = Flood {}
+    // Strokes of the running flood's notch, until its pay is known.
+    pending_n: u32 = 0
+    pending: [f32; 72] = [0.0; 72]
+    rigs: [Rig; 40] = [Rig {}; 40]
+    pipes: [Pipe; 4] = [Pipe {}; 4]
+    pipe_count: u32 = 0
+    floats: [Float; 48] = [Float {}; 48]
+    // The hand on the spade.
+    tool: u32 = 0
+    down: u32 = 0
+    hand_x: f32 = 64.0
+    hand_y: f32 = 56.0
+    // Earth moved this step, for dust and sound.
+    bite: f32 = 0.0
+    valve: f32 = 0.0
+    rain: f32 = 0.0
+    rain_last: f32 = 0.0
+    seeped: f32 = 0.0
+    sea_flow: f32 = 0.0
+    storm: f32 = 0.0
+    storm_pool: u32 = 0
+    freshet: f32 = 0.0
+    bore: f32 = 0.0
+    // Rolling measure of pay, and shares of green and full basins.
+    pace: f64 = 0.0
+    pace_pay: f64 = 0.0
+    pace_time: f32 = 0.0
+    green: f32 = 0.0
+    damp: f32 = 0.0
+    built: f32 = 0.0
+    ducks: u32 = 0
+    grown: u32 = 0
+    frogs: u32 = 0
+    passed: f32 = 0.0
+    /// Water standing or running above the basins it belongs to.
+    over: f32 = 0.0
+    /// Basins brimming at the last count.
+    calm: f32 = 0.0
+    /// Where Grandmother's Map says the water will go: x, y pairs.
+    trace: [f32; 64] = [0.0; 64]
+    trace_n: u32 = 0
+    // The last flood: which reach it's in, how high the sea stands.
+    stage: u32 = 0
+    stage_time: f32 = 0.0
+    sea: f32 = 0.0
+    house: u32 = 0
+    par: u32 = 0
+    trial: u32 = 0
+    notches: u32 = 0
+    /// Earth left in the barrow at home while a valley is being tried.
+    home_barrow: f32 = 0.0
+    serial: u32 = 0
+    signals: [Signal; 64] = [Signal {}; 64]
+    // Work done on a reach stays there: ground, water, damp, green, silt.
+    stowed: [u32; 4] = [0; 4]
+    stow_ground: [f32; 106496] = [0.0; 106496]
+    stow_water: [f32; 106496] = [0.0; 106496]
+    stow_moist: [f32; 106496] = [0.0; 106496]
+    stow_green: [f32; 106496] = [0.0; 106496]
+    stow_rich: [f32; 106496] = [0.0; 106496]
+    land: Land = Land {}
+}
+
+pub const SAY_PAY: u32 = 1
+pub const SAY_BREACH: u32 = 2
+pub const SAY_BASIN: u32 = 3
+pub const SAY_SPILL: u32 = 4
+pub const SAY_WHEEL: u32 = 5
+pub const SAY_OPEN: u32 = 6
+pub const SAY_SHUT: u32 = 7
+pub const SAY_TIP: u32 = 8
+pub const SAY_BURST: u32 = 9
+pub const SAY_SPROUT: u32 = 10
+pub const SAY_GOAT: u32 = 11
+pub const SAY_BREAK: u32 = 12
+pub const SAY_CLINK: u32 = 13
+pub const SAY_TASK: u32 = 14
+pub const SAY_MEND: u32 = 15
+pub const SAY_FULL: u32 = 16
+pub const SAY_STORM: u32 = 17
+pub const SAY_FIND: u32 = 18
+pub const SAY_GOLD: u32 = 19
+pub const SAY_RECEIPT: u32 = 20
+pub const SAY_FISH: u32 = 21
+pub const SAY_NOD: u32 = 22
+pub const SAY_KING: u32 = 23
+pub const SAY_REACH: u32 = 24
+pub const SAY_STONE: u32 = 25
+pub const SAY_STAGE: u32 = 26
+pub const SAY_SEA: u32 = 27
+pub const SAY_RAIN: u32 = 28
+pub const SAY_LIFT: u32 = 29
+pub const SAY_HUM: u32 = 30
+
+pub fn say(mut w: World, kind: u32, which: u32, x: f32, y: f32, value: f64) {
+    let i = w.serial.to_u64() % 64
+    w.signals[i] = Signal { kind, which, x, y, value }
+    w.serial = w.serial.wrapping_add(1)
+}
+
+/// The twelve trial valleys are the same for everybody: a spade, a barrow, a
+/// good spring, and nothing else off the map.
+pub fn on_trial(w: World) -> bool { w.mode == 3 && w.trial < 12 }
+
+pub fn has(w: World, id: u64) -> bool {
+    if on_trial(w) { return id == DITCH || id == BARROW || id == BRICK }
+    w.book.rank[id] > 0
+}
+
+/// Reaches further down are worth more.
+pub const REACH_PAY: [f64; 5] = [1.0, 3.0, 9.0, 27.0, 1.0]
+
+pub fn reach_pay(w: World) -> f64 { REACH_PAY[w.book.reach.to_u64()] }
+
+/// Recompute what the ranks add up to.
+pub fn refresh(mut w: World) {
+    w.stats = stats_of(w.book.rank, w.book.year)
+    if on_trial(w) {
+        let kit: [u32; 96] = [0; 96]
+        kit[CREST] = 4
+        kit[COLD] = 3
+        kit[HEAD] = 2
+        kit[THRIFT] = 2
+        w.stats = stats_of(kit, 0)
+    }
+    let s = w.stats
+    let n = Nature {}
+    n.drag = s.drag
+    n.earth_wear = s.earth
+    n.thirst = s.thirst
+    n.dry = s.dry
+    n.leak = s.leak
+    n.clay_wear = if has(w, CARVE) { 0.028 } else { 0.0012 }
+    n.berm_wear = if has(w, TAMP) { 0.02 } else { 0.16 }
+    n.grow = 0.16
+    n.loam = if has(w, LOAM) { 2.0 } else { 0.0 }
+    n.rich = if has(w, RICH) { 1.0 } else { 0.0 }
+    n.build = if has(w, DELTA) { 0.55 } else { 0.0 }
+    n.root = if has(w, REED) { 1.0 } else { 0.0 }
+    if on_trial(w) {
+        w.nature = n
+        return
+    }
+    if w.book.weather == 1 { n.thirst *= 1.5 }
+    if w.book.weather == 2 { n.dry *= 0.5 }
+    if w.book.weather == 3 { n.drag *= 0.6 }
+    if w.book.weather == 4 {
+        n.earth_wear *= 1.5
+        n.clay_wear *= 1.6
+    }
+    if w.book.weather == 5 { n.grow *= 2.2 }
+    w.nature = n
+}

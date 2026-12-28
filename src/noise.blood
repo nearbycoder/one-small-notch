@@ -1,0 +1,46 @@
+namespace sill
+
+/// Repeatable value in 0..1 for a lattice point.
+@overflow(wrap)
+pub fn hash(x: i32, y: i32, seed: u32) -> f32 {
+    let h: u32 = x.to_u32() * 374761393 + y.to_u32() * 668265263 + seed * 2246822519
+    h = (h ^ (h >> 13)) * 1274126177
+    h = h ^ (h >> 16)
+    (h & 0xffffff).to_f32() / 16777215.0
+}
+
+pub fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+pub fn sat(x: f32) -> f32 { if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x } }
+pub fn least(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+pub fn most(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+pub fn ramp(a: f32, b: f32, x: f32) -> f32 {
+    let t = sat((x - a) / (b - a))
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Smooth value noise in -1..1.
+pub fn noise(x: f32, y: f32, seed: u32) -> f32 {
+    let fx = x.floor()
+    let fy = y.floor()
+    let ix = fx.to_i32()
+    let iy = fy.to_i32()
+    let tx = x - fx
+    let ty = y - fy
+    let ux = tx * tx * (3.0 - 2.0 * tx)
+    let uy = ty * ty * (3.0 - 2.0 * ty)
+    let a = mix(hash(ix, iy, seed), hash(ix + 1, iy, seed), ux)
+    let b = mix(hash(ix, iy + 1, seed), hash(ix + 1, iy + 1, seed), ux)
+    mix(a, b, uy) * 2.0 - 1.0
+}
+
+pub fn fbm(x: f32, y: f32, seed: u32) -> f32 {
+    noise(x, y, seed) * 0.6 + noise(x * 2.1, y * 2.1, seed + 7) * 0.28 + noise(x * 4.3, y * 4.3, seed + 13) * 0.12
+}
+
+/// Small deterministic generator for play. State lives in the save.
+@overflow(wrap)
+pub fn roll(mut seed: u32) -> f32 {
+    seed = seed * 1664525 + 1013904223
+    let h = (seed ^ (seed >> 15)) * 2246822519
+    ((h ^ (h >> 13)) & 0xffffff).to_f32() / 16777216.0
+}

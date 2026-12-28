@@ -1,0 +1,322 @@
+namespace sill
+
+pub const POD: u32 = 1
+pub const BIRD: u32 = 2
+pub const BISCUIT: u32 = 3
+pub const STONEBALL: u32 = 4
+pub const KEEPSAKE: u32 = 5
+pub const HOUSE: u32 = 6
+
+priv fn free_float(w: World) -> u64 {
+    for i in 0..48u64 { if w.floats[i].kind == 0 { return i } }
+    48
+}
+
+pub fn drop_float(mut w: World, kind: u32, x: f32, y: f32, which: u32) {
+    let i = free_float(w)
+    if i < 48 { w.floats[i] = Float { kind, x: std.f32.clamp(x, 4.0, 123.0), y: std.f32.clamp(y, 4.0, 203.0), which, turn: roll(mut w.book.seed) * 6.28 } }
+}
+
+/// What a new flood carries with it.
+pub fn launch_floats(mut w: World, s: u64) {
+    let sp = w.springs[s]
+    let p = w.land.pools[sp.pool.to_u64()]
+    if has(w, PODS) {
+        for k in 0..4u64 {
+            let x = sp.cut_x + (roll(mut w.book.seed) - 0.5) * 9.0
+            drop_float(mut w, POD, x, sp.cut_y - 5.0 - k.to_f32(), (roll(mut w.book.seed) * 3.0).to_u32())
+        }
+    }
+    if has(w, BOULDER) {
+        for _ in 0..2u64 {
+            drop_float(mut w, STONEBALL, sp.cut_x + (roll(mut w.book.seed) - 0.5) * 5.0, sp.cut_y - 2.0, 0)
+        }
+    }
+    if has(w, LARK) && w.book.finds < 0xfff && roll(mut w.book.seed) < 0.34 {
+        let k = (roll(mut w.book.seed) * 12.0).to_u32()
+        while (w.book.finds >> k) & 1 == 1 { k = (k + 1) % 12 }
+        drop_float(mut w, KEEPSAKE, sp.cut_x, sp.cut_y - 4.0, k)
+    }
+    let _p = p
+}
+
+/// Ducks and the goat belong to the reach, not to a flood.
+pub fn settle_animals(mut w: World) {
+    let ducks: u32 = 0
+    let goats: u32 = 0
+    for i in 0..48u64 {
+        if w.floats[i].kind == BIRD { ducks += 1 }
+        if w.floats[i].kind == BISCUIT { goats += 1 }
+    }
+    let p = w.land.pools[0]
+    while ducks < w.book.rank[DUCK] * 2 {
+        drop_float(mut w, BIRD, p.x + (roll(mut w.book.seed) - 0.5) * p.rx, p.y, ducks % 2)
+        ducks += 1
+    }
+    if goats == 0 && has(w, GOAT) {
+        let q = w.land.pools[2]
+        drop_float(mut w, BISCUIT, q.x, q.y, 0)
+    }
+}
+
+/// Carry everything that floats, walk everything that walks.
+pub fn run_floats(mut w: World) {
+    let afloat: u32 = 0
+    for i in 0..48u64 {
+        let f = w.floats[i]
+        if f.kind == 0 { continue }
+        let c = f.y.to_u64() * W + f.x.to_u64()
+        let d = w.land.water[c]
+        let deep = d > if f.kind == STONEBALL { 0.16 } else if f.kind == HOUSE { 0.35 } else { 0.06 }
+        if deep {
+            if f.kind == BIRD { afloat += 1 }
+            let ux = (w.land.fx[c] + w.land.fx[c - 1]) * 0.5 / most(d, 0.05)
+            let uy = (w.land.fy[c] + w.land.fy[c - W]) * 0.5 / most(d, 0.05)
+            let grip = if f.kind == STONEBALL { 1.6 } else { 3.4 }
+            let share: f32 = if f.kind == STONEBALL { 0.8 } else { 1.0 }
+            f.vx += (ux * share - f.vx) * grip * DT
+            f.vy += (uy * share - f.vy) * grip * DT
+            if f.kind == HOUSE { f.vy += 0.5 * DT }
+            f.wet = least(1.0, f.wet + DT * 3.0)
+            f.dry = 0.0
+            f.turn += (f.vx * 0.5 + 0.25) * DT
+        } else {
+            let hold = if f.kind == STONEBALL { 1.2 } else { 5.0 }
+            f.vx -= f.vx * least(1.0, hold * DT)
+            f.vy -= f.vy * least(1.0, hold * DT)
+            f.wet = most(0.0, f.wet - DT * 2.0)
+            f.dry += DT
+        }
+        // Step, and turn along any wall that stands too high.
+        let nx = std.f32.clamp(f.x + f.vx * DT / CELL, 3.0, 124.0)
+        let ny = std.f32.clamp(f.y + f.vy * DT / CELL, 3.0, 204.0)
+        let here = w.land.ground[c] + d
+        let climb: f32 = if f.kind == STONEBALL { 0.5 } else { 0.3 }
+        if w.land.ground[f.y.to_u64() * W + nx.to_u64()] > here + climb { f.vx *= -0.3 } else { f.x = nx }
+        if w.land.ground[ny.to_u64() * W + f.x.to_u64()] > here + climb { f.vy *= -0.3 } else { f.y = ny }
+        w.floats[i] = f
+        match f.kind {
+            1 => { land_pod(mut w, i) },
+            2 => { mind_duck(mut w, i) },
+            3 => { mind_goat(mut w, i, deep) },
+            4 => { roll_stone(mut w, i) },
+            5 => { land_find(mut w, i) },
+            _ => {}
+        }
+        if f.y > 203.0 && f.kind != HOUSE { leave(mut w, i) }
+    }
+    w.ducks = afloat
+}
+
+priv fn leave(mut w: World, i: u64) {
+    let f = w.floats[i]
+    if f.kind == BIRD || f.kind == BISCUIT {
+        // Back to the top by its own road.
+        let p = w.land.pools[if f.kind == BIRD { 0 } else { 2 }]
+        w.floats[i].x = p.x
+        w.floats[i].y = p.y
+        w.floats[i].vx = 0.0
+        w.floats[i].vy = 0.0
+        w.floats[i].mood = 0
+    } else if f.kind == KEEPSAKE {
+        keep_find(mut w, i)
+    } else {
+        w.floats[i].kind = 0
+    }
+}
+
+/// Pods snag on the shore as they pass, so the seeds end up all down the
+/// valley instead of in a heap at the bottom.
+priv fn land_pod(mut w: World, i: u64) {
+    let f = w.floats[i]
+    if f.wet > 0.0 || f.dry < 1.4 {
+        w.floats[i].mood += 1
+        if f.mood < 40 || roll(mut w.book.seed) > 0.022 { return }
+        let a = roll(mut w.book.seed) * 6.28
+        let r = 1.5 + roll(mut w.book.seed) * 6.0
+        if sprout(mut w, f.x + a.cos() * r, f.y + a.sin() * r, f.which) || f.mood > 2400 { w.floats[i].kind = 0 }
+        return
+    }
+    w.floats[i].kind = 0
+    let _s = sprout(mut w, f.x, f.y, f.which)
+}
+
+priv fn sprout(mut w: World, x: f32, y: f32, which: u32) -> bool {
+    if x < 3.0 || x > 124.0 || y < 24.0 || y > 198.0 { return false }
+    let c = y.to_u64() * W + x.to_u64()
+    if w.land.kind[c] != CLAY || w.land.moist[c] < 0.2 || w.land.water[c] > 0.3 { return false }
+    // Never in the bowl of a basin: roots want to stand above still water.
+    if w.land.first[c] < w.land.pools[w.land.pool[c].to_u64()].level - 0.05 { return false }
+    if !plant(mut w, x, y, which % 3 + 1) { return false }
+    w.land.green[c] = 1.0
+    link(mut w, SAY_SPROUT, which, x, y, 3.5 * w.stats.tree.to_f64())
+    goal(mut w, GOAL_SPROUT, 1.0)
+    true
+}
+
+/// Each reach has room for sixty-four trees, never shoulder to shoulder.
+pub fn plant(mut w: World, x: f32, y: f32, kind: u32) -> bool {
+    if w.mode == 3 { return false }
+    let base = w.book.reach.to_u64() * 64
+    let slot: u64 = 999
+    for i in base..base + 64 {
+        let p = w.book.plants[i]
+        if p.kind == 0 {
+            if slot == 999 { slot = i }
+            continue
+        }
+        let dx = p.x - x
+        let dy = p.y - y
+        if dx * dx + dy * dy < 14.0 { return false }
+    }
+    if slot == 999 { return false }
+    w.book.plants[slot] = Plant { kind, x, y }
+    true
+}
+
+/// Trees grow, and pay once a flood when their roots get wet.
+pub fn run_plants(mut w: World, dt: f32) {
+    let base = w.book.reach.to_u64() * 64
+    let grown: u32 = 0
+    if w.mode == 3 { return }
+    for i in base..base + 64 {
+        let p = w.book.plants[i]
+        if p.kind == 0 { continue }
+        let c = p.y.to_u64() * W + p.x.to_u64()
+        if w.land.moist[c] > 0.1 { w.book.plants[i].age = least(1.0, p.age + dt / 40.0) }
+        if p.age > 0.6 { grown += 1 }
+        if w.land.water[c] > 0.02 && p.drank == 0 && w.flood.on == 1 {
+            w.book.plants[i].drank = 1
+            let v = earn(mut w, (0.8 * w.stats.tree * (0.3 + p.age) * flood_mult(w)).to_f64())
+            w.flood.pay += v
+            say(mut w, SAY_PAY, 5, p.x, p.y, v)
+        }
+    }
+    w.grown = grown
+}
+
+priv fn mind_duck(mut w: World, i: u64) {
+    let f = w.floats[i]
+    if f.dry > 5.0 {
+        // Nothing to float on. Fly to the fullest basin.
+        let best: u64 = 0
+        let most_held: f32 = 0.0
+        for p in 0..w.land.pool_count.to_u64() {
+            let h = w.land.pools[p].held * (0.6 + roll(mut w.book.seed))
+            if h > most_held {
+                most_held = h
+                best = p
+            }
+        }
+        let p = w.land.pools[best]
+        w.floats[i].x = p.x + (roll(mut w.book.seed) - 0.5) * p.rx * 0.7
+        w.floats[i].y = p.y + (roll(mut w.book.seed) - 0.5) * p.ry * 0.7
+        w.floats[i].dry = 0.0
+        w.floats[i].mood += 1
+    }
+}
+
+/// Biscuit grazes, gets washed downhill in a tub, and walks back up again.
+priv fn mind_goat(mut w: World, i: u64, deep: bool) {
+    let f = w.floats[i]
+    if deep {
+        if f.mood == 0 && w.flood.on == 1 {
+            w.floats[i].mood = 1
+            link(mut w, SAY_GOAT, 0, f.x, f.y, 8.0)
+            goal(mut w, GOAL_GOAT, 1.0)
+        }
+        return
+    }
+    if f.dry < 2.0 { return }
+    let home = w.land.pools[2]
+    let dx = home.x - f.x
+    let dy = home.y - f.y
+    let d = (dx * dx + dy * dy).sqrt()
+    if d > 5.0 {
+        // Goats climb anything. He takes the straight road home.
+        w.floats[i].mood = 2
+        w.floats[i].x = f.x + dx / d * DT * 5.5
+        w.floats[i].y = f.y + dy / d * DT * 5.5
+        w.floats[i].turn = dx.atan2(dy)
+    } else {
+        w.floats[i].mood = 0
+    }
+}
+
+priv fn roll_stone(mut w: World, i: u64) {
+    let f = w.floats[i]
+    let v = (f.vx * f.vx + f.vy * f.vy).sqrt()
+    if v > 0.5 {
+        for k in 0..w.land.lip_count.to_u64() {
+            let l = w.land.lips[k]
+            let dx = l.x - f.x
+            let dy = l.y - f.y
+            if dx * dx + dy * dy > 16.0 || f.which == k.to_u32() + 1 { continue }
+            w.floats[i].which = k.to_u32() + 1
+            if w.rigs[k].kind == RIG_GATE { open_gate(mut w, k) }
+            if w.rigs[k].kind == RIG_BEAVER && w.rigs[k].pose > 0.3 { burst(mut w, k, 1.2) }
+            link(mut w, SAY_BREAK, k.to_u32(), l.x, l.y, 3.5 * w.stats.works.to_f64())
+        }
+    }
+    if f.dry > 9.0 { w.floats[i].kind = 0 }
+}
+
+priv fn land_find(mut w: World, i: u64) {
+    if w.floats[i].dry > 1.2 { keep_find(mut w, i) }
+}
+
+priv fn keep_find(mut w: World, i: u64) {
+    let f = w.floats[i]
+    w.floats[i].kind = 0
+    w.book.finds = w.book.finds | (1u32 << f.which)
+    link(mut w, SAY_FIND, f.which, f.x, f.y, 14.0)
+}
+
+/// Damp that spreads by itself: seeping ground, mist, walking grass, dew on
+/// gardens and rain. One row in eight each step, so it costs almost nothing.
+@overflow(wrap)
+pub fn creep(mut w: World) {
+    let seep = has(w, SEEP)
+    let mist = has(w, MIST)
+    let walk = has(w, CREEP)
+    let banks = has(w, BANKS)
+    let first = w.tick.to_u64() % 8
+    let wet = w.rain > 0.0
+    if !(seep || mist || walk || banks || wet) { return }
+    let k: f32 = 8.0 * DT
+    for step in 0..26u64 {
+        let y = step * 8 + first
+        if y < 2 || y > H - 5 { continue }
+        for x in 2..W - 2 {
+            let i = y * W + x
+            if w.land.dam[i] > 0 || w.land.kind[i] == BANK { continue }
+            let m = w.land.moist[i]
+            if seep && m < 0.9 {
+                let near = most(most(w.land.moist[i - 2], w.land.moist[i + 2]), most(w.land.moist[i - W * 2], w.land.moist[i + W * 2]))
+                if near > m + 0.12 {
+                    let gain = (near - m - 0.1) * 0.09 * k
+                    w.land.moist[i] = m + gain
+                    w.seeped += gain
+                }
+            }
+            let p = w.land.pool[i].to_u64()
+            if mist && w.land.pools[p].full == 1 && m < 0.6 {
+                w.land.moist[i] += 0.05 * k
+                w.seeped += 0.05 * k
+            }
+            let g = w.land.green[i]
+            if walk && g < 0.6 && w.land.kind[i] == CLAY {
+                let near = most(most(w.land.green[i - 1], w.land.green[i + 1]), most(w.land.green[i - W], w.land.green[i + W]))
+                if near > 0.7 { w.land.green[i] = g + 0.035 * k }
+            }
+            if banks && g > 0.55 && w.land.first[i] > w.land.pools[p].level + 0.12 {
+                let top = w.land.first[i] + 0.22 * g
+                if w.land.ground[i] < top { w.land.ground[i] += 0.03 * k }
+            }
+            if wet {
+                w.land.moist[i] = least(1.0, w.land.moist[i] + 0.10 * k)
+                if w.land.pools[p].held > w.land.pools[p].brim * 0.08 && w.land.ground[i] < w.land.pools[p].level - 0.2 { w.land.water[i] += 0.035 * k }
+            }
+        }
+    }
+}

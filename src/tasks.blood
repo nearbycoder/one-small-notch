@@ -1,0 +1,120 @@
+namespace sill
+
+// What Hob asks for, reach by reach. The words live in docs/play/js/story.js.
+pub const GOAL_BREACH: u32 = 1
+pub const GOAL_BASIN: u32 = 2
+pub const GOAL_BASINS: u32 = 3
+pub const GOAL_FAR: u32 = 4
+pub const GOAL_TURNS: u32 = 5
+pub const GOAL_PASS: u32 = 6
+pub const GOAL_GREEN: u32 = 7
+pub const GOAL_CHAIN: u32 = 8
+pub const GOAL_BRIM: u32 = 9
+pub const GOAL_GARDEN: u32 = 10
+pub const GOAL_POND: u32 = 11
+pub const GOAL_TIP: u32 = 12
+pub const GOAL_SPROUT: u32 = 13
+pub const GOAL_GATE: u32 = 14
+pub const GOAL_WAVE: u32 = 15
+pub const GOAL_SILT: u32 = 16
+pub const GOAL_GOAT: u32 = 17
+pub const GOAL_BREAK: u32 = 18
+pub const GOAL_BURST: u32 = 19
+pub const GOAL_DITCH: u32 = 20
+pub const GOAL_BANKED: u32 = 21
+pub const GOAL_YEARS: u32 = 22
+pub const GOAL_LIFT: u32 = 23
+pub const GOAL_PAY: u32 = 24
+pub const GOAL_HOLD: u32 = 25
+
+@derive(Copy)
+pub struct Task {
+    goal: u32
+    need: f32
+    pay: f64
+}
+
+pub const TASKS: [Task; 36] = [
+    Task { goal: 1, need: 1.0, pay: 8.0 },
+    Task { goal: 2, need: 2.0, pay: 10.0 },
+    Task { goal: 3, need: 3.0, pay: 20.0 },
+    Task { goal: 5, need: 4.0, pay: 40.0 },
+    Task { goal: 20, need: 30.0, pay: 50.0 },
+    Task { goal: 7, need: 0.2, pay: 60.0 },
+    Task { goal: 4, need: 0.78, pay: 80.0 },
+    Task { goal: 21, need: 40.0, pay: 100.0 },
+    Task { goal: 6, need: 60.0, pay: 120.0 },
+
+    Task { goal: 11, need: 1.0, pay: 200.0 },
+    Task { goal: 14, need: 18.0, pay: 250.0 },
+    Task { goal: 8, need: 30.0, pay: 300.0 },
+    Task { goal: 22, need: 1.0, pay: 320.0 },
+    Task { goal: 15, need: 1.0, pay: 350.0 },
+    Task { goal: 12, need: 50.0, pay: 400.0 },
+    Task { goal: 16, need: 60.0, pay: 450.0 },
+    Task { goal: 7, need: 0.6, pay: 500.0 },
+    Task { goal: 6, need: 5000.0, pay: 600.0 },
+
+    Task { goal: 3, need: 6.0, pay: 2000.0 },
+    Task { goal: 10, need: 1.0, pay: 2500.0 },
+    Task { goal: 23, need: 3000.0, pay: 2700.0 },
+    Task { goal: 15, need: 3.0, pay: 3000.0 },
+    Task { goal: 8, need: 50.0, pay: 3500.0 },
+    Task { goal: 24, need: 2000000.0, pay: 3800.0 },
+    Task { goal: 10, need: 3.0, pay: 4000.0 },
+    Task { goal: 9, need: 12.0, pay: 4500.0 },
+    Task { goal: 6, need: 8000.0, pay: 5000.0 },
+
+    Task { goal: 11, need: 2.0, pay: 20000.0 },
+    Task { goal: 13, need: 50.0, pay: 25000.0 },
+    Task { goal: 25, need: 60.0, pay: 27000.0 },
+    Task { goal: 15, need: 9.0, pay: 30000.0 },
+    Task { goal: 24, need: 1500000000.0, pay: 33000.0 },
+    Task { goal: 8, need: 60.0, pay: 35000.0 },
+    Task { goal: 7, need: 0.75, pay: 40000.0 },
+    Task { goal: 9, need: 10.0, pay: 45000.0 },
+    Task { goal: 6, need: 20000.0, pay: 50000.0 }
+]
+pub const TASKS_EACH: u32 = 9
+
+pub fn task_now(w: World) -> u64 {
+    let r = w.book.reach
+    if w.mode != 0 || w.book.task[r.to_u64()] >= TASKS_EACH { return 99 }
+    (r * TASKS_EACH + w.book.task[r.to_u64()]).to_u64()
+}
+
+/// Count toward the current task.
+pub fn goal(mut w: World, kind: u32, much: f32) {
+    let t = task_now(w)
+    if t == 99 || TASKS[t].goal != kind { return }
+    let r = w.book.reach.to_u64()
+    w.book.task_have[r] += much
+    if w.book.task_have[r] >= TASKS[t].need { finish(mut w, t) }
+}
+
+/// Raise the best so far toward the current task.
+pub fn goal_most(mut w: World, kind: u32, much: f32) {
+    let t = task_now(w)
+    if t == 99 || TASKS[t].goal != kind { return }
+    let r = w.book.reach.to_u64()
+    w.book.task_have[r] = most(w.book.task_have[r], much)
+    if much >= TASKS[t].need { finish(mut w, t) }
+}
+
+priv fn finish(mut w: World, t: u64) {
+    let r = w.book.reach.to_u64()
+    w.book.task[r] += 1
+    w.book.task_have[r] = 0.0
+    // Hob pays what this year's best flood paid, and a little over.
+    let v = TASKS[t].pay + w.book.totals[12] * 1.2
+    w.book.marks += v
+    w.book.year_marks += v
+    w.book.life_marks += v
+    say(mut w, SAY_TASK, t.to_u32(), 0.0, 0.0, v)
+    if w.book.task[r] == TASKS_EACH && w.book.opened == w.book.reach + 1 && w.book.opened < 4 {
+        w.book.opened += 1
+        say(mut w, SAY_REACH, w.book.opened - 1, 0.0, 0.0, 0.0)
+    } else if w.book.task[r] == TASKS_EACH && r == 3 {
+        say(mut w, SAY_REACH, 4, 0.0, 0.0, 0.0)
+    }
+}

@@ -1,0 +1,123 @@
+namespace sill
+
+/// Everything an upgrade can change, worked out from the ranks owned. The shop
+/// previews an upgrade by computing this twice and showing what moved.
+@repr(C) @derive(Copy)
+pub struct Stats {
+    // Hands.
+    dig: f32 = 1.0
+    thrift: f32 = 2.0
+    mend: f32 = 2.2
+    // Springs.
+    rate: f32 = 330.0
+    rise: f32 = 0.0
+    // Pay.
+    all: f32 = 1.0
+    soak: f32 = 1.0
+    basin: f32 = 1.0
+    white: f32 = 0.0
+    wheel: f32 = 1.0
+    works: f32 = 1.0
+    rent: f32 = 0.0
+    still: f32 = 0.0
+    tree: f32 = 1.0
+    chain: f32 = 0.035
+    rich: f32 = 0.0
+    // Chains and machines.
+    window: f32 = 4.0
+    slots: f32 = 1.0
+    bucket: f32 = 46.0
+    pipe: f32 = 34.0
+    duck: f32 = 0.0
+    // Water.
+    thirst: f32 = 0.105
+    /// What each brimming basin adds to still water and meadows.
+    calm: f32 = 0.0
+    drag: f32 = 0.05
+    earth: f32 = 0.34
+    dry: f32 = 0.017
+    leak: f32 = 0.013
+    // The dry and time away.
+    recall: f32 = 0.3
+    lesson: f32 = 1.0
+    away: f32 = 0.5
+    hours: f32 = 4.0
+}
+
+priv fn r(rank: [u32; 96], id: u64) -> f32 { rank[id].to_f32() }
+
+pub fn stats_of(rank: [u32; 96], season: u32) -> Stats {
+    let s = Stats {}
+    let edge = most(r(rank, EDGE), r(rank, HEIRLOOM) * 5.0)
+    s.dig = 1.0 + 0.24 * edge
+    s.thrift = 2.0 + 0.5 * r(rank, THRIFT)
+    s.mend = if rank[MENDER] > 0 { 1.1 } else { 2.2 }
+    s.rate = 330.0 * 1.17f32.pow(r(rank, FLOW))
+    s.rise = 0.2 * r(rank, CREST)
+    s.all = 1.32f32.pow(r(rank, REMEMBER)) * 1.12f32.pow(r(rank, FLOW))
+    if rank[NINETY] > 0 { s.all *= 1.0 + 0.06 * season.to_f32() }
+    s.soak = 1.38f32.pow(r(rank, ROOTS))
+    s.white = 0.35 * r(rank, WHITE)
+    s.wheel = 1.45f32.pow(r(rank, BEARING))
+    s.rent = 0.35 * r(rank, RENT) * (1.0 + 0.2 * r(rank, RENT))
+    s.still = 0.5 * r(rank, STILL) * (1.0 + 0.25 * r(rank, STILL))
+    s.tree = 1.5f32.pow(r(rank, ORCHARD))
+    s.chain = 0.035 + 0.015 * r(rank, TALES)
+    s.rich = 0.6 * r(rank, RICH)
+    s.window = 4.0 * (if rank[GONG] > 0 { 2.0 } else { 1.0 }) * (if rank[LONGDAY] > 0 { 1.5 } else { 1.0 })
+    s.slots = r(rank, WHEEL) + r(rank, SLOT) + 2.0 * r(rank, TIMBER)
+    s.bucket = 46.0 * 1.4f32.pow(r(rank, COOPER))
+    s.pipe = 34.0 * 1.4f32.pow(r(rank, PIPE))
+    s.duck = 0.03 * r(rank, DUCK)
+    s.thirst = 0.105 * 0.72f32.pow(r(rank, COLD))
+    s.drag = 0.05 * 0.6f32.pow(r(rank, HEAD))
+    s.earth = 0.34 * 1.4f32.pow(r(rank, LOOSE))
+    s.dry = if rank[MULCH] > 0 { 0.0085 } else { 0.017 }
+    s.leak = if rank[GLAZE] > 0 { 0.0055 } else { 0.013 }
+    s.works = 1.18f32.pow(r(rank, HEAD))
+    if rank[TORRENT] > 0 {
+        s.works *= 2.4
+        s.soak *= 0.67
+    }
+    if rank[PATIENCE] > 0 {
+        s.soak *= 2.4
+        s.still *= 6.0
+        s.rent *= 6.0
+        s.calm = 0.2
+        s.works *= 0.67
+    }
+    s.recall = if rank[CHANNEL] > 0 { 0.7 } else { 0.3 }
+    s.lesson = if rank[DEEP] > 0 { 1.4 } else { 1.0 }
+    s.away = 0.5 * (if rank[SHED] > 0 { 2.0 } else { 1.0 }) * (if rank[UNDER] > 0 { 1.8 } else { 1.0 })
+    s.hours = if rank[NIGHT] > 0 { 12.0 } else { 4.0 }
+    s
+}
+
+pub fn price(rank: [u32; 96], id: u64) -> f64 {
+    let c = CARDS[id]
+    c.cost * c.grow.pow(rank[id].to_f64())
+}
+
+/// 0 can be bought, 1 owned in full, 2 waits for another upgrade, 3 waits for
+/// a later reach, 4 shut off by the other oath, 5 waits for its own oath.
+pub fn gate_of(rank: [u32; 96], id: u64, opened: u32) -> u32 {
+    let c = CARDS[id]
+    if rank[id] >= c.top { return 1 }
+    if c.reach >= opened { return 3 }
+    if c.oath == 1 && rank[PATIENCE] > 0 && (id == TORRENT || rank[BOTH] == 0) { return 4 }
+    if c.oath == 2 && rank[TORRENT] > 0 && (id == PATIENCE || rank[BOTH] == 0) { return 4 }
+    if c.need < UPGRADES && rank[c.need] == 0 {
+        // With both hands free, the sworn oath stands in for the other one.
+        if rank[BOTH] > 0 && (c.need == TORRENT || c.need == PATIENCE) { return 0 }
+        return 2
+    }
+    if c.oath == 1 && id != TORRENT && rank[TORRENT] == 0 && rank[BOTH] == 0 { return 5 }
+    if c.oath == 2 && id != PATIENCE && rank[PATIENCE] == 0 && rank[BOTH] == 0 { return 5 }
+    0
+}
+
+/// The same, for this game: the last secret of the Old Ways waits for the sea.
+pub fn gate(w: World, id: u64) -> u32 {
+    if id == BOTH && w.book.won == 0 { return 3 }
+    gate_of(w.book.rank, id, w.book.opened)
+}

@@ -1,0 +1,27 @@
+{
+  "title": "One Small Notch",
+  "slug": "one-small-notch",
+  "series": "Idle Hands",
+  "play": "play/",
+  "repo": "https://github.com/nearbycoder/one-small-notch",
+  "cover": "media/cover.jpg",
+  "screenshots": [
+    "media/shot-1.jpg",
+    "media/shot-2.jpg",
+    "media/shot-3.jpg",
+    "media/shot-4.jpg",
+    "media/shot-5.jpg",
+    "media/shot-6.jpg"
+  ],
+  "trailer": "media/trailer-720.mp4",
+  "trailerHD": "media/trailer-1080.mp4",
+  "poster": "media/poster.jpg",
+  "captions": "media/trailer.vtt",
+  "transcript": "media/trailer.txt",
+  "voice": "play/audio/voice/x-idle-0.mp3",
+  "voiceText": "Take your time. I've nowhere to be.",
+  "voiceName": "Hob",
+  "wasm": "play/game.wasm",
+  "upgradeCount": 96,
+  "tagline": "Cut one small notch. Let the water do the rest."
+}

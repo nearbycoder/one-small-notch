@@ -1,0 +1,24 @@
+{
+  "name": "one-small-notch",
+  "version": "1.0.0",
+  "description": "An incremental game about cutting dams. Blood, WebAssembly and WebGL2.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "bash tools/build.sh",
+    "serve": "node tools/serve.mjs",
+    "test": "node tests/saves.mjs && node tests/story.mjs && node tests/builds.mjs"
+  },
+  "homepage": "https://nearbycoder.github.io/one-small-notch/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nearbycoder/one-small-notch.git"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "three": "^0.188.0"
+  }
+}

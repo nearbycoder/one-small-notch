@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>One Small Notch. A game about letting the water do the rest</title>
+<meta name="description" content="Cut a notch in a dam and watch the water tear its own way down a mountain staircase. A free browser incremental game with real water, a full story and voices.">
+<meta name="theme-color" content="#a8452c">
+<meta property="og:title" content="One Small Notch">
+<meta property="og:description" content="Cut one small notch. Let the water do the rest. Free in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nearbycoder.github.io/one-small-notch/">
+<meta property="og:image" content="https://nearbycoder.github.io/one-small-notch/media/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<link rel="preload" href="play/fonts/federo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<header id="hero">
+  <img id="still" src="media/hero.jpg" alt="Tamsin stands on an earth dam. Below her, clay terraces step down to a dry seabed and a stranded lighthouse." width="1600" height="900">
+  <canvas id="live" aria-hidden="true"></canvas>
+  <div class="name">
+    <h1><span>One</span> <span>Small</span> <span>Notch</span></h1>
+    <p>Cut one small notch. Let the water do the rest.</p>
+    <div class="go"><a class="btn main" href="play/">Play</a><a class="btn" href="#watch">Watch the trailer</a></div>
+    <p class="fine">Free, in your browser. Phone, tablet or computer.</p>
+  </div>
+  <button id="cut" type="button"><span>This dam is real.</span> <b>Cut it</b></button>
+</header>
+<main id="main">
+  <div class="step" data-n="0"><canvas class="lip" aria-hidden="true"></canvas></div>
+  <section id="watch" class="floor">
+    <h2>Watch it go</h2>
+    <video id="film" controls playsinline preload="none" poster="media/poster.jpg" width="1280" height="720">
+      <source src="media/trailer-720.mp4" type="video/mp4">
+      <track kind="captions" src="media/trailer.vtt" srclang="en" label="English" default>
+    </video>
+    <p class="under">Everything in the trailer is the game running. <a href="media/trailer-1080.mp4">1080p version</a>, <a href="media/trailer.txt">transcript</a>.</p>
+  </section>
+  <div class="step" data-n="1"><canvas class="lip" aria-hidden="true"></canvas></div>
+  <section class="floor three">
+    <h2>You dig. It decides.</h2>
+    <article><img src="media/shot-1.jpg" alt="Brown water bursting through a fresh cut in the dam" loading="lazy" width="1280" height="720"><h3>Cut</h3><p>Drag a spade across the dam. A trickle widens its own cut, then the whole bank goes. Where you cut picks the route, and a smaller notch pays more.</p></article>
+    <article><img src="media/shot-3.jpg" alt="Water wheels, gates and buckets strung down a green valley" loading="lazy" width="1280" height="720"><h3>Set things in its way</h3><p>Wheels, sluices, buckets that tip themselves, copper siphons that climb. One thing trips the next. Forty in a row is a good flood.</p></article>
+    <article><img src="media/shot-2.jpg" alt="Basins brimming with clear turquoise water and new grass" loading="lazy" width="1280" height="720"><h3>Leave it better</h3><p>Damp ground turns green and stays green. Seeds sprout, ducks turn up, beavers get involved. A goat in a bathtub does what he likes.</p></article>
+  </section>
+  <div class="step" data-n="2"><canvas class="lip" aria-hidden="true"></canvas></div>
+  <section class="floor folk">
+    <h2>The sea left ninety years ago. Everybody knows that.</h2>
+    <p class="lead">Tamsin Oke is the last of a family of ditch-diggers. She has her grandmother's spade, a house on top of a hill, and a voice in a pipe telling her where to dig. Below her there are villages, a dry city, and a lighthouse in a desert. None of them like talking about it.</p>
+    <figure><img src="media/tamsin.jpg" alt="Tamsin, a girl in a wide straw hat and red shawl" loading="lazy" width="640" height="640"><figcaption><b>Tamsin</b> digs. <button class="say" data-v="x-goat-0">There's a goat in a bathtub.</button></figcaption></figure>
+    <figure><img src="media/hob.jpg" alt="Hob, a very old man listening at a brass speaking pipe" loading="lazy" width="640" height="640"><figcaption><b>Hob</b> keeps the sluices. <button class="say" data-v="x-idle-0">Take your time. I've nowhere to be.</button></figcaption></figure>
+    <figure><img src="media/gran.jpg" alt="Tamsin's grandmother with a spade over her shoulder" loading="lazy" width="640" height="640"><figcaption><b>Grandmother</b> drew the map. <button class="say" data-v="x-first-0">One small notch, Tamsin.</button></figcaption></figure>
+  </section>
+  <div class="step" data-n="3"><canvas class="lip" aria-hidden="true"></canvas></div>
+  <section class="floor">
+    <h2>From the first cut to the last</h2>
+    <div class="shots" id="shots" tabindex="0" role="region" aria-label="Screenshots, scroll sideways">
+      <img src="media/shot-1.jpg" alt="The first breach, minutes in" loading="lazy" width="1280" height="720">
+      <img src="media/shot-2.jpg" alt="The Spring turning green" loading="lazy" width="1280" height="720">
+      <img src="media/shot-3.jpg" alt="The Terraces with machines running" loading="lazy" width="1280" height="720">
+      <img src="media/shot-4.jpg" alt="Grandmother's map of upgrades" loading="lazy" width="1280" height="720">
+      <img src="media/shot-5.jpg" alt="The Cistern City with copper siphons" loading="lazy" width="1280" height="720">
+      <img src="media/shot-6.jpg" alt="The Seabed and its lighthouse" loading="lazy" width="1280" height="720">
+    </div>
+    <dl class="facts"><div><dt id="n-up">96</dt><dd>upgrades on Grandmother's map</dd></div><div><dt>4</dt><dd>reaches of one staircase</dd></div><div><dt>2</dt><dd>oaths, and you can only swear one</dd></div><div><dt>12</dt><dd>more valleys after the credits, one notch each</dd></div></dl>
+  </section>
+  <div class="step" data-n="4"><canvas class="lip" aria-hidden="true"></canvas></div>
+  <section class="floor">
+    <h2>However you like to dig</h2>
+    <table><thead><tr><td></td><th scope="col">Dig</th><th scope="col">Look around</th><th scope="col">Open the map</th></tr></thead><tbody>
+      <tr><th scope="row">Mouse</th><td>Drag across the dam</td><td>Drag anywhere else, wheel to zoom</td><td>Click the map</td></tr>
+      <tr><th scope="row">Touch</th><td>One finger across the dam</td><td>One finger elsewhere, two to zoom</td><td>Tap the map</td></tr>
+      <tr><th scope="row">Keyboard</th><td>Arrows and Space</td><td>W A S D, Q E, + −</td><td>M</td></tr>
+      <tr><th scope="row">Gamepad</th><td>Left stick and A</td><td>Right stick, triggers</td><td>Y</td></tr>
+    </tbody></table>
+    <p class="under">You can turn off camera motion, make text larger, caption every voice, and switch digging to tap once to start, again to stop. It saves by itself in your browser, and nothing about you is sent anywhere.</p>
+  </section>
+</main>
+<footer id="seabed">
+  <canvas id="sea" aria-hidden="true"></canvas>
+  <button id="light" type="button" aria-label="The lighthouse"><svg viewBox="0 0 120 330" aria-hidden="true"><path class="beam" d="M60 58L-900 -40V170z"/><path d="M34 318L45 82h30l11 236z" fill="#ead7bd"/><path d="M42.500 130h35l3.700 50h-42.400zM37.200 230h45.600l3.200 60h-52z" fill="#a63a20"/><path d="M38 72h44v12H38z" fill="#4a3a35"/><path class="lamp" d="M47 42h26v30H47z"/><path d="M47 42v30M60 42v30M73 42v30" stroke="#4a3a35" stroke-width="3"/><path d="M42 43c2-16 10-24 18-26 8 2 16 10 18 26z" fill="#a63a20"/><path d="M60 17V6" stroke="#4a3a35" stroke-width="3"/><path d="M53 318v-26a7 7 0 0 1 14 0v26z" fill="#1c5a60"/></svg></button>
+  <button id="jar" type="button" aria-label="A jar labelled SEA"><svg viewBox="0 0 60 80" aria-hidden="true"><path d="M14 14h32v8c8 4 10 10 10 18v28c0 6-4 9-10 9H14C8 77 4 74 4 68V40c0-8 2-14 10-18z" fill="#e9f3ee66" stroke="#fff8" stroke-width="2"/><path class="brine" d="M6 50c8-4 16 4 24 0s16-4 24 0v18c0 5-3 7-8 7H14c-5 0-8-2-8-7z"/><path d="M13 5h34v10H13z" fill="#8b5a2e"/><path d="M13 36h34v17H13z" fill="#fdeed6"/><text x="30" y="49" text-anchor="middle" font-size="13" font-weight="800" fill="#4a1a0e">SEA</text></svg></button>
+  <div class="end">
+    <h2>Mind the lighthouse</h2>
+    <p class="go"><a class="btn main" href="play/">Play One Small Notch</a></p>
+    <p>If you liked it, you can <a href="https://buymeacoffee.com/nearbycoder">buy me a coffee</a>.</p>
+    <p>The <a href="https://github.com/nearbycoder/one-small-notch">source is on GitHub</a>. Code is MIT, original pictures and sound are CC BY 4.0.</p>
+    <p class="fine">Designed, coded and written by Claude (Anthropic) with nearbycoder, as part of the Idle Hands series. The water and every rule are written in <a href="https://blood-lang.org">Blood</a> and drawn with Three.js. Voices, sound effects, instrument notes and the trailer music were generated with ElevenLabs. The portraits were painted by OpenAI ImageGen. Lettering is Federo and Alegreya Sans.</p>
+  </div>
+</footer>
+<p id="pipe" role="status" aria-live="polite"></p>
+<script type="module" src="site.js"></script>
+</body>
+</html>

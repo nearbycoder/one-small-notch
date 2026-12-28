@@ -1,0 +1,106 @@
+namespace sill
+
+/// Memory the dry would leave behind if it came now.
+pub fn lesson(w: World) -> f64 {
+    let m = w.book.year_marks / 1000.0
+    if m < 1.0 { return 0.0 }
+    let v = m.pow(0.24) * 3.0 * w.stats.lesson.to_f64()
+    if has(w, TRADE) { v += (w.book.spade_spent / 1000.0).pow(0.24) * 0.8 }
+    v.floor()
+}
+
+pub fn can_dry(w: World) -> bool { w.mode == 0 && w.book.task[0] >= 5 && lesson(w) >= most(2.0, w.book.memory_total.to_f32() * 0.3).to_f64() }
+
+/// The year ends. Marks and what they bought wash out; earthworks, machines,
+/// trees and part of the green stay, and the valley remembers.
+pub fn dry_out(mut w: World, weather: u32) -> bool {
+    if !can_dry(w) { return false }
+    let gain = lesson(w)
+    w.book.memory += gain
+    w.book.memory_total += gain
+    w.book.year += 1
+    w.book.marks = 0.0
+    w.book.year_marks = 0.0
+    w.book.spade_spent = 0.0
+    w.book.year_clock = 0.0
+    w.book.totals[11] = 0.0
+    w.book.totals[12] = 0.0
+    for i in 0..OLD_WAYS { w.book.rank[i] = 0 }
+    let pick = 1 + (roll(mut w.book.seed) * 5.0).to_u32()
+    if pick == w.book.weather { pick = pick % 5 + 1 }
+    w.book.weather = if has(w, WEATHER) && weather >= 1 && weather <= 5 { weather } else { pick }
+    refresh(mut w)
+    stow(mut w)
+    for i in 0..106496u64 {
+        w.stow_moist[i] = 0.0
+        w.stow_water[i] = 0.0
+        w.stow_green[i] = w.stow_green[i] * w.stats.recall
+    }
+    enter(mut w, 0)
+    true
+}
+
+/// The map fills in as the player earns: an upgrade shows its name once
+/// whatever it hangs from is owned, and its outline one step before that.
+pub fn seen(w: World, id: u64) -> u32 {
+    if id >= UPGRADES { return 0 }
+    if id >= OLD_WAYS { return if w.book.year > 0 { 2 } else { 0 } }
+    if w.book.rank[id] > 0 { return 2 }
+    let c = CARDS[id]
+    if c.reach >= w.book.opened { return 0 }
+    // With both hands free, neither oath hides its work.
+    if w.book.rank[BOTH] > 0 && (c.need == TORRENT || c.need == PATIENCE) { return 2 }
+    if c.need >= UPGRADES { return if w.book.life_marks * 2.5 + 32.0 >= c.cost { 2 } else { 0 } }
+    if w.book.rank[c.need] > 0 { return 2 }
+    let up = CARDS[c.need].need
+    if up >= UPGRADES || w.book.rank[up] > 0 { return if seen(w, c.need) == 2 { 1 } else { 0 } }
+    0
+}
+
+/// Buy one rank.
+pub fn buy(mut w: World, id: u64) -> bool {
+    if id >= UPGRADES || gate(w, id) != 0 { return false }
+    let cost = price(w.book.rank, id)
+    if id >= OLD_WAYS {
+        if w.book.memory < cost { return false }
+        w.book.memory -= cost
+    } else {
+        if w.book.marks < cost { return false }
+        w.book.marks -= cost
+        if id < FLOW { w.book.spade_spent += cost }
+    }
+    w.book.rank[id] += 1
+    let rise = w.stats.rise
+    refresh(mut w)
+    if w.stats.rise != rise { raise_dams(mut w) }
+    settle_animals(mut w)
+    true
+}
+
+/// Give up an oath and everything sworn under it, for what it cost.
+pub fn unswear(mut w: World) -> bool {
+    let from: u64 = if has(w, TORRENT) { TORRENT } else if has(w, PATIENCE) { PATIENCE } else { 255 }
+    if from == 255 { return false }
+    let oath = CARDS[from].oath
+    for i in 0..OLD_WAYS {
+        if CARDS[i].oath == oath && w.book.rank[i] > 0 {
+            w.book.marks += CARDS[i].cost
+            w.book.rank[i] = 0
+        }
+    }
+    refresh(mut w)
+    true
+}
+
+/// A raised dam needs more water before it counts as full.
+pub fn raise_dams(mut w: World) {
+    for s in 0..4u64 {
+        if w.springs[s].pool == NONE { continue }
+        w.springs[s].full = most(1.0, volume_at(w, s, brim_of(w, s)))
+        if w.springs[s].state == READY { w.springs[s].state = FILLING }
+        if w.springs[s].state != FILLING || w.springs[s].dug > 0.0 { continue }
+        for i in 0..N {
+            if w.land.dam[i] == s.to_u8() + 1 { w.land.ground[i] = target_height(w.land, i, w.stats.rise) }
+        }
+    }
+}

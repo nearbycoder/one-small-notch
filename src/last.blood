@@ -1,0 +1,209 @@
+namespace sill
+
+// The last flood. One notch in the great bank, then the water goes down
+// through every reach as the player left it, and the sea comes back.
+
+/// Everything Hob asked for is done.
+pub fn can_begin_last(w: World) -> bool { w.mode == 0 && w.book.won == 0 && w.book.task[3] >= TASKS_EACH }
+
+pub fn begin_last(mut w: World) -> bool {
+    if !can_begin_last(w) { return false }
+    end_flood(mut w)
+    stow(mut w)
+    w.mode = 1
+    w.stage = 0
+    w.stage_time = 0.0
+    w.sea = 0.0
+    enter(mut w, 0)
+    open_bank(mut w)
+    say(mut w, SAY_STAGE, 0, 64.0, 14.0, 0.0)
+    true
+}
+
+/// Behind the great bank there has always been a sea.
+priv fn open_bank(mut w: World) {
+    for i in 0..N {
+        let y = i / W
+        if y < 9 {
+            w.land.ground[i] = mix(43.0, w.land.first[i], ramp(5.0, 9.0, y.to_f32()))
+            w.land.water[i] = most(0.0, 46.9 - w.land.ground[i])
+            w.land.pool[i] = 0
+        }
+        if w.land.kind[i] == BANK {
+            let x = (i % W).to_f32()
+            if x > 22.0 && x < 106.0 {
+                w.land.kind[i] = EARTH
+                w.land.bed[i] = mix(41.0, 37.4, ramp(8.0, 26.0, y.to_f32()))
+                w.land.rich[i] = 0.4
+            }
+        }
+    }
+    drop_float(mut w, HOUSE, 64.0, 15.0, 0)
+    drop_float(mut w, BISCUIT, 60.0, 18.0, 0)
+    w.springs[0].state = READY
+    w.house = 0
+}
+
+priv fn hold_sea(mut w: World, top: f32) {
+    for i in 0..W * 7 {
+        let need = top - w.land.ground[i]
+        if need > 0.0 { w.land.water[i] = most(w.land.water[i], need) }
+    }
+}
+
+/// The upper reach's flood arriving at the head of the next one.
+priv fn arrive(mut w: World) {
+    for y in 2..6u64 {
+        for x in 52..77u64 {
+            let i = y * W + x
+            if w.land.water[i] < 1.3 { w.land.water[i] += 0.16 }
+            w.land.fy[i] = most(w.land.fy[i], 1.8)
+        }
+    }
+}
+
+/// Drive the last flood reach by reach.
+pub fn run_last(mut w: World) {
+    w.stage_time += DT
+    if w.stage == 0 {
+        hold_sea(mut w, 46.9)
+        if w.house == 0 {
+            for i in 0..48u64 {
+                if w.floats[i].kind != HOUSE { continue }
+                let c = w.floats[i].y.to_u64() * W + w.floats[i].x.to_u64()
+                if w.land.first[c] - w.land.ground[c] > 0.5 || w.land.water[c] > 0.3 {
+                    w.house = 1
+                    say(mut w, SAY_STAGE, 10, w.floats[i].x, w.floats[i].y, 0.0)
+                } else {
+                    w.stage_time = 0.0
+                }
+            }
+        }
+    } else {
+        arrive(mut w)
+        // Every dam in the way is one more notch, or goes by itself when the
+        // water has stood against it long enough.
+        for s in 0..4u64 {
+            let sp = w.springs[s]
+            if sp.pool == NONE || sp.state == LOOSED { continue }
+            let p = w.land.pools[sp.pool.to_u64()]
+            if s > 0 { pour(mut w.land, sp.pool, 260.0, p.level + 0.1) }
+            if w.stage_time > 26.0 + s.to_f32() * 6.0 && sp.dug == 0.0 {
+                let y = crest_row(w.land, s.to_u8() + 1, p.x)
+                if y > 0.0 {
+                    w.springs[s].cut_x = p.x
+                    w.springs[s].cut_y = y
+                    for k in 0..14u64 { dig(mut w, p.x, y - 7.0 + k.to_f32(), 0.5, false) }
+                }
+            }
+        }
+    }
+    // The water keeps its height as long as it's moving.
+    if w.stage < 3 {
+        let through: f32 = 0.0
+        for x in 0..W { through += w.land.fy[198 * W + x] }
+        w.sea_flow += (through - w.sea_flow) * 0.05
+        let ready = w.sea_flow > 9.0 && w.stage_time > 24.0
+        if ready || w.stage_time > 80.0 { next_stage(mut w) }
+    } else {
+        // The seabed fills from the far end.
+        w.sea = least(1.0, w.sea + DT / 46.0)
+        let top = mix(-11.4, -7.6, w.sea)
+        for i in W * 60..N {
+            let need = top - w.land.ground[i]
+            if need > 0.0 && w.land.water[i] < need { w.land.water[i] += least(need - w.land.water[i], 0.03) }
+        }
+        if w.sea >= 1.0 && w.stage_time > 52.0 { finish_last(mut w) }
+    }
+}
+
+/// How a reach is left once the last flood has gone through it: every basin
+/// brimming, a skin of water still running, and grass wherever it's wet.
+priv fn settle_wet(mut w: World) {
+    stow(mut w)
+    let o = w.book.reach.to_u64() * N
+    for i in 0..N {
+        let p = w.land.pools[w.land.pool[i].to_u64()]
+        let brim = if p.shape == 3 { p.level + 0.3 } else { p.level + 0.04 }
+        let g = w.land.ground[i]
+        w.stow_water[o + i] = least(w.land.water[i], most(brim - g, 0.05))
+        w.stow_moist[o + i] = most(w.land.moist[i], 0.6)
+        if w.land.kind[i] == CLAY || w.land.kind[i] == BERM { w.stow_green[o + i] = most(w.land.green[i], 0.82) }
+    }
+}
+
+priv fn next_stage(mut w: World) {
+    settle_wet(mut w)
+    let r = w.stage
+    for i in 0..N { w.stow_ground[r.to_u64() * N + i] = w.land.ground[i] }
+    w.stage += 1
+    w.stage_time = 0.0
+    w.sea_flow = 0.0
+    enter(mut w, w.stage)
+    for s in 0..4u64 { if w.springs[s].pool != NONE { w.springs[s].state = READY } }
+    drop_float(mut w, HOUSE, 64.0, 9.0, 0)
+    drop_float(mut w, BISCUIT, 62.0, 7.0, 0)
+    say(mut w, SAY_STAGE, w.stage, 64.0, 8.0, 0.0)
+}
+
+priv fn finish_last(mut w: World) {
+    settle_wet(mut w)
+    w.book.won = 1
+    w.mode = 2
+    say(mut w, SAY_SEA, 0, 64.0, 120.0, 0.0)
+}
+
+/// After the credits the valley is still there to play with.
+pub fn after_last(mut w: World) {
+    if w.mode != 2 { return }
+    w.mode = 0
+    // The great bank is gone from the story, but the toy keeps its spring.
+    enter(mut w, 0)
+}
+
+// Seeded valleys: one notch each. Trials are played with the same plain kit by
+// everybody; any other valley is played with whatever the player owns.
+
+/// Open a new valley. `trial` 0..11 has a par to beat; others are free play.
+pub fn open_valley(mut w: World, seed: u32, trial: u32, par: u32) -> bool {
+    if w.mode == 1 || w.mode == 2 || w.book.won == 0 { return false }
+    if w.mode == 0 {
+        end_flood(mut w)
+        stow(mut w)
+        w.home_barrow = w.book.barrow
+    }
+    w.mode = 3
+    w.trial = trial
+    w.par = par
+    refresh(mut w)
+    if trial < 12 { w.book.barrow = 0.0 }
+    let plan = plan_reach(mut w.land, 4, seed)
+    raise(mut w.land, plan)
+    w.flood = Flood {}
+    for i in 0..48u64 { w.floats[i] = Float {} }
+    for i in 0..LIPS { w.rigs[i] = Rig {} }
+    w.pipe_count = 0
+    w.notches = 0
+    set_springs(mut w, plan)
+    raise_dams(mut w)
+    fill_up(mut w.land, 0, brim_of(w, 0))
+    true
+}
+
+/// Close the valley and go back. Records stars when a par was set.
+pub fn close_valley(mut w: World) {
+    if w.mode != 3 { return }
+    w.mode = 0
+    w.book.barrow = w.home_barrow
+    refresh(mut w)
+    enter(mut w, w.book.reach)
+}
+
+pub fn judge_valley(mut w: World) -> u32 {
+    if w.mode != 3 || w.trial > 11 { return 0 }
+    let got = w.last.basins
+    let stars: u32 = if got > w.par { 3 } else if got >= w.par { 2 } else if got + 2 >= w.par { 1 } else { 0 }
+    let t = w.trial.to_u64()
+    if stars > w.book.stars[t] { w.book.stars[t] = stars }
+    stars
+}

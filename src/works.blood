@@ -1,0 +1,332 @@
+namespace sill
+
+pub const RIG_WHEEL: u32 = 1
+pub const RIG_GATE: u32 = 2
+pub const RIG_BUCKET: u32 = 3
+pub const RIG_BEAVER: u32 = 4
+
+/// Machines standing in the current reach.
+pub fn rigs_used(w: World) -> u32 {
+    let n: u32 = 0
+    for i in 0..LIPS { if w.rigs[i].kind > 0 { n += 1 } }
+    n
+}
+
+pub fn rig_known(w: World, kind: u32) -> bool {
+    match kind {
+        0 => true,
+        1 => has(w, WHEEL),
+        2 => has(w, GATE),
+        3 => has(w, BUCKET),
+        4 => has(w, BEAVER),
+        _ => false
+    }
+}
+
+/// Stand a machine in a lip, swap it, or take it away with kind 0.
+pub fn place(mut w: World, lip: u64, kind: u32) -> bool {
+    if lip >= w.land.lip_count.to_u64() || !rig_known(w, kind) || w.mode == 1 { return false }
+    let old = w.rigs[lip].kind
+    if old == kind { return false }
+    if kind > 0 && old == 0 && rigs_used(w).to_f32() >= w.stats.slots { return false }
+    if old == RIG_GATE || old == RIG_BEAVER { block(mut w.land, w.land.lips[lip], 0.0, 0.0) }
+    w.rigs[lip] = Rig { kind, shut: if kind == RIG_GATE { 1 } else { 0 } }
+    if w.mode == 0 {
+        w.book.rigs[w.book.reach.to_u64() * LIPS + lip] = kind
+        w.book.shut[w.book.reach.to_u64() * LIPS + lip] = w.rigs[lip].shut
+    }
+    true
+}
+
+/// Raise or lower the columns in a lip. `up` stands above the spill level,
+/// `sink` opens it below.
+priv fn block(mut l: Land, lip: Lip, up: f32, sink: f32) {
+    let x0 = most(1.0, lip.x - 6.0).to_u64()
+    let y0 = most(1.0, lip.y - 6.0).to_u64()
+    for j in y0..y0 + 13 {
+        for i in x0..x0 + 13 {
+            if i >= W - 1 || j >= H - 4 { continue }
+            let rx = i.to_f32() - lip.x
+            let ry = j.to_f32() - lip.y
+            let along = (rx * lip.dx + ry * lip.dy).abs()
+            let side = (rx * lip.dy - ry * lip.dx).abs()
+            if side > 4.4 { continue }
+            let n = j * W + i
+            if l.dam[n] > 0 { continue }
+            let f = l.first[n]
+            if up > 0.0 {
+                if along < 1.5 { l.ground[n] = most(f, lip.level + up) }
+            } else {
+                let t = (1.0 - ramp(1.6, 3.4, side)) * (1.0 - ramp(2.5, 5.5, along))
+                if along < 1.5 || sink > 0.0 { l.ground[n] = least(f, f - sink * t * (if f > lip.level - 0.5 { 1.0 } else { 0.0 })) }
+            }
+        }
+    }
+}
+
+pub fn toggle_gate(mut w: World, lip: u64) {
+    if w.rigs[lip].kind != RIG_GATE { return }
+    if w.rigs[lip].shut == 1 { open_gate(mut w, lip) } else {
+        w.rigs[lip].shut = 1
+        say(mut w, SAY_SHUT, lip.to_u32(), w.land.lips[lip].x, w.land.lips[lip].y, 0.0)
+    }
+    if w.mode == 0 { w.book.shut[w.book.reach.to_u64() * LIPS + lip] = w.rigs[lip].shut }
+}
+
+pub fn open_gate(mut w: World, lip: u64) {
+    if w.rigs[lip].kind != RIG_GATE || w.rigs[lip].shut == 0 { return }
+    w.rigs[lip].shut = 0
+    let l = w.land.lips[lip]
+    let p = w.land.pools[l.a.to_u64()]
+    if p.held > p.brim * 0.4 && w.rigs[lip].used == 0 {
+        w.rigs[lip].used = 1
+        link(mut w, SAY_OPEN, lip.to_u32(), l.x, l.y, (1.5 + p.held * 0.012).to_f64() * w.stats.works.to_f64())
+        goal(mut w, GOAL_GATE, 1.0)
+    } else {
+        say(mut w, SAY_OPEN, lip.to_u32(), l.x, l.y, 0.0)
+    }
+}
+
+/// Run every machine for one step.
+pub fn run_rigs(mut w: World) {
+    for i in 0..w.land.lip_count.to_u64() {
+        let k = w.rigs[i].kind
+        if k == RIG_WHEEL {
+            turn_wheel(mut w, i)
+        } else if k == RIG_GATE {
+            move_gate(mut w, i)
+        } else if k == RIG_BUCKET {
+            fill_bucket(mut w, i)
+        } else if k == RIG_BEAVER {
+            lay_sticks(mut w, i)
+        }
+    }
+}
+
+priv fn turn_wheel(mut w: World, i: u64) {
+    let l = w.land.lips[i]
+    let want = least(l.flow * 2.4, 5.0)
+    let g = w.rigs[i]
+    let speed = g.speed + (want - g.speed) * DT * (if want > g.speed { 1.6 } else { 0.35 })
+    if speed < 0.02 { speed = 0.0 }
+    w.rigs[i].speed = speed
+    let before = (g.pose / 6.2831855).floor()
+    w.rigs[i].pose = g.pose + speed * DT
+    if speed > 0.0 {
+        let drop = std.f32.clamp(l.level - w.land.pools[l.b.to_u64()].level + 1.0, 0.8, 4.0)
+        let pay = speed * DT * 0.11 * drop * w.stats.wheel * w.stats.works
+        let v = earn(mut w, (pay * flood_mult(w)).to_f64())
+        w.flood.pay += v
+    }
+    if speed > 0.5 && g.used == 0 && w.flood.on == 1 {
+        w.rigs[i].used = 1
+        link(mut w, SAY_WHEEL, i.to_u32(), l.x, l.y, (2.5 * w.stats.wheel * w.stats.works).to_f64())
+        if has(w, CAM) {
+            for j in 0..w.land.lip_count.to_u64() {
+                if w.land.lips[j].a == l.b { open_gate(mut w, j) }
+            }
+        }
+    }
+    if (w.rigs[i].pose / 6.2831855).floor() > before {
+        goal(mut w, GOAL_TURNS, 1.0)
+        if has(w, PUMP) {
+            for p in 0..w.pipe_count.to_u64() { if w.pipes[p].on == 1 { w.pipes[p].flow = most(w.pipes[p].flow, 0.8) } }
+        }
+    }
+    if w.rigs[i].pose > 6283.0 { w.rigs[i].pose -= 6283.1855 }
+}
+
+priv fn move_gate(mut w: World, i: u64) {
+    let g = w.rigs[i]
+    let l = w.land.lips[i]
+    let p = w.land.pools[l.a.to_u64()]
+    let full = p.held / most(p.brim, 1.0)
+    if has(w, TRIP) {
+        if g.shut == 1 && full > 0.97 && w.flood.on == 1 && w.flood.age > 1.2 + 0.3 * i.to_f32() { open_gate(mut w, i) }
+        if g.shut == 0 && full < 0.42 && g.timer > 5.0 { w.rigs[i].shut = 1 }
+    }
+    w.rigs[i].timer = if g.shut == 1 { 0.0 } else { g.timer + DT }
+    let want: f32 = if w.rigs[i].shut == 1 { 1.0 } else { 0.0 }
+    if g.pose == want { return }
+    let pose = if want > g.pose { least(1.0, g.pose + DT * 2.2) } else { most(0.0, g.pose - DT * 5.0) }
+    w.rigs[i].pose = pose
+    if pose > 0.0 { block(mut w.land, l, 0.7 * pose, 0.0) } else { block(mut w.land, l, 0.0, 0.42) }
+}
+
+priv fn fill_bucket(mut w: World, i: u64) {
+    let g = w.rigs[i]
+    let l = w.land.lips[i]
+    let cap = w.stats.bucket
+    if g.timer > 0.0 {
+        // Pouring. The whole load lands in the lower basin in half a second.
+        let t = g.timer - DT
+        w.rigs[i].timer = most(0.0, t)
+        w.rigs[i].pose = if t > 0.6 { least(1.0, g.pose + DT * 5.0) } else { most(0.0, g.pose - DT * 1.8) }
+        if t > 0.6 {
+            let give = least(g.load, cap * DT / 0.45)
+            w.rigs[i].load = g.load - give
+            splash(mut w.land, l.x + l.dx * 7.0, l.y + l.dy * 7.0, 3.0, give, l.dx * 2.6, l.dy * 2.6)
+        }
+        if t <= 0.0 {
+            w.rigs[i].load = 0.0
+            w.rigs[i].pose = 0.0
+        }
+        return
+    }
+    // Drink from the lip.
+    let c = l.y.round().to_u64() * W + l.x.round().to_u64()
+    if l.flow > 0.02 {
+        let got: f32 = 0.0
+        for k in 0..3u64 {
+            for m in 0..5u64 {
+                let n = c + k * W - W + m - 2
+                let take = w.land.water[n] * 0.10
+                w.land.water[n] -= take
+                got += take
+            }
+        }
+        w.rigs[i].load = g.load + got
+    }
+    if w.rigs[i].load >= cap { tip(mut w, i) }
+}
+
+pub fn tip(mut w: World, i: u64) {
+    if w.rigs[i].kind != RIG_BUCKET || w.rigs[i].timer > 0.0 { return }
+    let l = w.land.lips[i]
+    let load = w.rigs[i].load
+    w.rigs[i].timer = 1.15
+    link(mut w, SAY_TIP, i.to_u32(), l.x, l.y, (2.0 + load * 0.035).to_f64() * w.stats.works.to_f64())
+    goal(mut w, GOAL_TIP, 1.0)
+    if has(w, DOMINO) {
+        for j in 0..w.land.lip_count.to_u64() {
+            if j != i && w.rigs[j].kind == RIG_BUCKET && w.rigs[j].timer <= 0.0 && w.rigs[j].load > w.stats.bucket * 0.25 { tip(mut w, j) }
+        }
+    }
+}
+
+/// Drop water on a round patch with a push.
+pub fn splash(mut l: Land, x: f32, y: f32, r: f32, volume: f32, px: f32, py: f32) {
+    let each = volume / (3.14 * r * r)
+    let x0 = std.f32.clamp(x - r, 2.0, 120.0).to_u64()
+    let y0 = std.f32.clamp(y - r, 2.0, 196.0).to_u64()
+    for j in y0..y0 + (r * 2.0).to_u64() + 1 {
+        for i in x0..x0 + (r * 2.0).to_u64() + 1 {
+            if i > 125 || j > 203 { continue }
+            let dx = i.to_f32() - x
+            let dy = j.to_f32() - y
+            if dx * dx + dy * dy > r * r { continue }
+            let n = j * W + i
+            l.water[n] += each
+            l.fx[n] += px * each
+            l.fy[n] += py * each
+            l.foam[n] = 1.0
+        }
+    }
+}
+
+priv fn lay_sticks(mut w: World, i: u64) {
+    let g = w.rigs[i]
+    let l = w.land.lips[i]
+    let p = w.land.pools[l.a.to_u64()]
+    let tall: f32 = if has(w, COUSINS) { 0.8 } else { 0.52 }
+    if g.timer > 0.0 {
+        w.rigs[i].timer = g.timer - DT
+        return
+    }
+    if l.flow < 1.1 {
+        let build = least(1.0, g.pose + DT / (if has(w, COUSINS) { 8.0 } else { 16.0 }))
+        if build != g.pose && w.tick % 6 == 0 { block(mut w.land, l, tall * build + 0.02, 0.0) }
+        w.rigs[i].pose = build
+    }
+    // Sticks give way when the basin stands well over the lip behind them.
+    if g.pose > 0.5 {
+        let n = (l.y - l.dy * 4.0).round().to_u64() * W + (l.x - l.dx * 4.0).round().to_u64()
+        let stand = w.land.ground[n] + w.land.water[n]
+        if w.land.water[n] > 0.05 && stand > l.level + tall * g.pose * 0.94 { burst(mut w, i, 1.0) }
+    }
+    let _p = p
+}
+
+/// The stick dam goes, with everything behind it.
+pub fn burst(mut w: World, i: u64, more: f32) {
+    let l = w.land.lips[i]
+    let p = w.land.pools[l.a.to_u64()]
+    block(mut w.land, l, 0.0, 0.35)
+    w.rigs[i].pose = 0.0
+    w.rigs[i].timer = if has(w, COUSINS) { 6.0 } else { 11.0 }
+    link(mut w, SAY_BURST, i.to_u32(), l.x, l.y, ((3.0 + p.held * 0.02) * more * w.stats.works).to_f64())
+    goal(mut w, GOAL_BURST, 1.0)
+}
+
+/// Digging at a stick dam breaches it by hand, for more.
+pub fn burst_near(mut w: World, x: f32, y: f32) {
+    for i in 0..w.land.lip_count.to_u64() {
+        if w.rigs[i].kind != RIG_BEAVER || w.rigs[i].pose < 0.3 { continue }
+        let dx = w.land.lips[i].x - x
+        let dy = w.land.lips[i].y - y
+        if dx * dx + dy * dy < 12.0 { burst(mut w, i, 1.6) }
+    }
+}
+
+/// Lay pipes from each garden to a cistern that can feed it.
+pub fn find_pipes(mut w: World) {
+    w.pipe_count = 0
+    for g in 0..w.land.pool_count.to_u64() {
+        let q = w.land.pools[g]
+        if q.shape != 2 || w.pipe_count >= 4 { continue }
+        let best: u64 = 0
+        let near: f32 = 9999.0
+        for p in 1..w.land.pool_count.to_u64() {
+            let o = w.land.pools[p]
+            if o.shape != 1 || o.level > q.level { continue }
+            let d = (o.x - q.x).abs() + (o.y - q.y).abs()
+            if d < near {
+                near = d
+                best = p
+            }
+        }
+        let k = w.pipe_count.to_u64()
+        w.pipes[k] = Pipe { a: best.to_u32(), b: g.to_u32(), on: 1 }
+        w.pipe_count += 1
+    }
+}
+
+/// Siphons run while their cistern stands more than half full.
+pub fn run_pipes(mut w: World) {
+    if !has(w, SIPHON) { return }
+    for k in 0..w.pipe_count.to_u64() {
+        let p = w.pipes[k]
+        if p.on == 0 {
+            w.pipes[k].flow = most(0.0, p.flow - DT)
+            continue
+        }
+        let a = w.land.pools[p.a.to_u64()]
+        let b = w.land.pools[p.b.to_u64()]
+        let primed = a.held > a.brim * 0.5 && b.held < b.brim * 1.02
+        let flow = if primed { least(1.0, p.flow + DT * 0.8) } else { most(0.0, p.flow - DT * 0.25) }
+        if p.flow <= 0.0 && flow > 0.0 && w.flood.on == 1 { link(mut w, SAY_LIFT, k.to_u32(), b.x, b.y, 4.0) }
+        w.pipes[k].flow = flow
+        if flow <= 0.0 { continue }
+        let want = w.stats.pipe * flow * DT
+        let got = draw(mut w.land, p.a, want)
+        goal(mut w, GOAL_LIFT, got)
+        splash(mut w.land, b.x, b.y, 3.0, if has(w, PUMP) { want } else { got }, 0.0, 0.0)
+    }
+}
+
+/// Take water evenly out of a basin.
+pub fn draw(mut l: Land, pool: u32, want: f32) -> f32 {
+    let p = l.pools[pool.to_u64()]
+    let each = want / most(p.area, 1.0)
+    let got: f32 = 0.0
+    let y0 = most(1.0, p.y - p.ry - 4.0).to_u64()
+    let y1 = least(203.0, p.y + p.ry + 4.0).to_u64()
+    for i in y0 * W..y1 * W {
+        if l.pool[i].to_u32() == pool {
+            let t = least(l.water[i], each)
+            l.water[i] -= t
+            got += t
+        }
+    }
+    got
+}

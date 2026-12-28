@@ -1,0 +1,48 @@
+// Woodcut-simple glyphs on a 32 grid.
+const P = {
+  spade: 'M14 2h4v13h5v7c0 5-4 8-7 9-3-1-7-4-7-9v-7h5zM11 1h10v3H11z',
+  barrow: 'M3 7h4l3 10h15l4-9 2 1-5 12H13l-2 3h-3l2-4zM21 23a4 4 0 110 8 4 4 0 010-8zM12 8c3-5 9-5 12 0l-2 7H13z',
+  works: 'M14 1h4l1 4 3 1 4-2 3 3-2 4 1 3 4 1v4l-4 1-1 3 2 4-3 3-4-2-3 1-1 4h-4l-1-4-3-1-4 2-3-3 2-4-1-3-4-1v-4l4-1 1-3-2-4 3-3 4 2 3-1zM16 11a5 5 0 100 10 5 5 0 000-10z',
+  drop: 'M16 1c5 8 10 13 10 19a10 10 0 01-20 0C6 14 11 9 16 1z',
+  wave: 'M1 18c4-9 11-13 17-11 5 2 6 8 2 9-3 1-4-2-3-4-6 1-6 8 0 9 5 1 10-1 14-4v12H1z',
+  root: 'M15 1h3v11c5-1 8-4 9-9 3 8-1 13-9 14v2c4 1 8 4 11 9-5-3-8-4-11-4v7h-3v-7c-3 0-6 1-11 4 3-5 7-8 11-9v-5C7 13 3 9 4 2c2 5 6 7 11 8z',
+  leaf: 'M28 3C13 2 3 9 4 21l-2 8 3 1 3-7c13 2 21-7 20-20zM8 20c4-6 9-9 15-12-6 4-10 8-13 13z',
+  silt: 'M2 25c5-7 9-7 14-1s9 5 14-2v9H2zM8 14a3 3 0 110 6 3 3 0 010-6zM17 5a3 3 0 110 6 3 3 0 010-6zM24 12a3 3 0 110 6 3 3 0 010-6z',
+  pipe: 'M3 30V14C3 6 8 2 16 2s13 4 13 12v8h2v5H21v-5h2v-8c0-4-2-6-7-6s-7 2-7 6v16z',
+  book: 'M3 5c5-2 9-1 13 2 4-3 8-4 13-2v21c-5-2-9-1-13 2-4-3-8-4-13-2zM15 9v15h2V9z',
+  gate: 'M3 2h5v28H3zM24 2h5v28h-5zM9 4h14v3H9zM10 13h3v14h-3zM15 9h3v18h-3zM20 13h3v14h-3z',
+  bucket: 'M5 9h22l-4 21H9zM7 7C8 0 24 0 25 7h-3c-2-4-10-4-12 0z',
+  wheel: 'M16 1a15 15 0 110 30 15 15 0 010-30zM14 5l1 8-6-5a12 12 0 00-4 7l8 1-8 2a12 12 0 004 7l6-6-2 8a12 12 0 006 0l-1-8 6 6a12 12 0 004-7l-8-2 8-1a12 12 0 00-4-7l-6 5 2-8a12 12 0 00-6 0z',
+  beaver: 'M6 9c0-6 18-8 20 3 2 8-2 16-10 18v-7h-4v7C7 28 4 17 6 9zM11 11a2 2 0 100 4 2 2 0 000-4zM21 11a2 2 0 100 4 2 2 0 000-4z',
+  duck: 'M7 3c5-3 10 0 9 6-1 3 1 5 5 4l9-2c0 10-6 16-14 16S3 22 6 14c-3 1-5 0-6-3l6-3c-1-2 0-4 1-5z',
+  goat: 'M8 1c-2 4-1 7 2 9L5 9l3 5c-1 8 3 13 8 17 5-4 9-9 8-17l3-5-5 1c3-2 4-5 2-9-1 4-3 5-5 6h-6C11 6 9 5 8 1z',
+  sun: 'M16 9a7 7 0 110 14 7 7 0 010-14zM15 1h2v5h-2zM15 26h2v5h-2zM1 15h5v2H1zM26 15h5v2h-5zM5 6l2-2 3 4-1 1zM22 23l2-1 3 4-2 1zM27 6l-2-2-3 4 1 1zM10 23l-2-1-3 4 2 1z',
+  cloud: 'M8 19a7 7 0 011-13 9 9 0 0117 3 5 5 0 010 10zM9 22l2 1-3 7-2-1zM16 22l2 1-3 7-2-1zM23 22l2 1-3 7-2-1z',
+  bolt: 'M18 1L5 18h8l-3 13 16-19h-9z',
+  stone: 'M9 5l12-2 8 9-1 11-9 6-12-1-6-9 1-8z',
+  oath: 'M9 14V6c0-3 4-3 4 0v5-8c0-3 4-3 4 0v8-6c0-3 4-3 4 0v9c5-4 8-1 5 2l-7 11v3H10v-3c-5-4-7-9-6-13 1-3 4-2 5 0z',
+  bell: 'M14 1h4v3c6 1 8 6 8 12l3 7v2H3v-2l3-7c0-6 2-11 8-12zM12 27h8c0 5-8 5-8 0z',
+  eye: 'M1 16C8 4 24 4 31 16 24 28 8 28 1 16zM16 9a7 7 0 100 14 7 7 0 000-14zM16 13a3 3 0 110 6 3 3 0 010-6z',
+  flower: 'M16 12a4 4 0 110 8 4 4 0 010-8zM16 1c5 3 5 7 2 10h-4c-3-3-3-7 2-10zM31 16c-3 5-7 5-10 2v-4c3-3 7-3 10 2zM16 31c-5-3-5-7-2-10h4c3 3 3 7-2 10zM1 16c3-5 7-5 10-2v4c-3 3-7 3-10-2z',
+  frog: 'M9 5a5 5 0 015 4h4a5 5 0 119 3c3 4 4 9 4 13l-6-3c-2 5-16 5-18 0l-6 3c0-4 1-9 4-13A5 5 0 019 5zM8 9v3h2V9zM22 9v3h2V9z',
+  gold: 'M4 20l3-8h18l3 8zM2 29l3-7h10l2 7zM18 29l2-7h7l3 7z',
+  moon: 'M20 2A14 14 0 1030 22C18 24 12 12 20 2z',
+  clock: 'M16 2a14 14 0 110 28 14 14 0 010-28zM14 7v11l8 4 1-3-6-3V7z',
+  hand: 'M9 14V6c0-3 4-3 4 0v5-8c0-3 4-3 4 0v8-6c0-3 4-3 4 0v9c5-4 8-1 5 2l-7 11v3H10v-3c-5-4-7-9-6-13 1-3 4-2 5 0z',
+  notch: 'M1 8h10l3 13h4l3-13h10v20H1z', twin: 'M1 8h6l2 11h3l2-11h4l2 11h3l2-11h6v20H1z',
+  map: 'M2 7l9-4 10 4 9-4v22l-9 4-10-4-9 4zM11 6v17l1 1V7zM20 9v17l1 1V10z',
+}
+const BY = {EDGE: 'spade', DITCH: 'notch', BARROW: 'barrow', THRIFT: 'hand', SEAM: 'eye', ECHO: 'clock', TAMP: 'stone', TWIN: 'twin', UNDERCUT: 'notch', MENDER: 'barrow', THUMB: 'hand', FLOW: 'drop', CREST: 'notch', COLD: 'drop', RUNON: 'wave', JET: 'pipe', OVER: 'drop', KING: 'wave', RAIN: 'cloud', VALVE: 'pipe', CELLAR: 'book',
+  LOOSE: 'stone', WHITE: 'wave', CARVE: 'notch', HEAD: 'wave', BREAK: 'bolt', BOULDER: 'stone', TORRENT: 'oath', FRESHET: 'wave', BORE: 'wave', THUNDER: 'bolt', ROOTS: 'root', RENT: 'leaf', STILL: 'drop', MULCH: 'silt', SEEP: 'root', BANKS: 'leaf', PATIENCE: 'oath', LILY: 'flower', MIST: 'cloud', CREEP: 'leaf',
+  WHEEL: 'wheel', SLOT: 'works', NOD: 'spade', GATE: 'gate', BUCKET: 'bucket', TRIP: 'gate', BEARING: 'wheel', COOPER: 'bucket', GONG: 'bell', CAM: 'works', LEARN: 'book', DOMINO: 'bucket', PODS: 'leaf', REED: 'root', DUCK: 'duck', GOAT: 'goat', BEAVER: 'beaver', ORCHARD: 'root', FROG: 'frog', FISH: 'wave', BEES: 'flower', COUSINS: 'beaver',
+  RICH: 'silt', DELTA: 'silt', BRICK: 'sun', LOAM: 'leaf', GOLD: 'gold', LARK: 'eye', GLAZE: 'drop', FAN: 'silt', SIPHON: 'pipe', PIPE: 'pipe', GARDEN: 'flower', MAIN: 'pipe', HUM: 'bell', TALLY: 'book', PUMP: 'wheel', UNDER: 'drop',
+  REMEMBER: 'drop', CHANNEL: 'notch', HEIRLOOM: 'spade', APPRENTICE: 'spade', FIRSTWATER: 'wave', LONGDAY: 'sun', SHED: 'wave', MAP: 'map', TIMBER: 'works', BOTH: 'oath', WEATHER: 'cloud', DEEP: 'book', NIGHT: 'moon', TALES: 'book', TIDE: 'moon', TRADE: 'spade', NINETY: 'clock'}
+export const icon = n => `<svg viewBox="0 0 32 32" aria-hidden="true"><path fill-rule="evenodd" d="${P[n] || P.drop}"/></svg>`
+export const iconOf = key => icon(BY[key])
+export const line = {
+  x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+  on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9c2 2 2 4 0 6M19 6c4 4 4 8 0 12"/></svg>',
+  look: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15h20M5 19h14M7 15a5 5 0 0 1 10 0M12 4v3M4.5 7.5l2 2M19.500 7.5l-2 2" fill="none"/></svg>',
+  off: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6"/></svg>',
+}

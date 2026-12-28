@@ -1,0 +1,99 @@
+namespace sill
+
+// The simulated ground is a grid of square columns. x runs across the valley,
+// y runs downhill. Every field is one flat array, row by row, so the browser
+// can read it straight out of wasm memory.
+pub const W: u64 = 128
+pub const H: u64 = 208
+pub const N: u64 = 26624
+pub const CELL: f32 = 0.36
+pub const DT: f32 = 0.016666668
+pub const GRAVITY: f32 = 9.8
+
+// What a column is made of. Loose earth goes quickly, clay slowly, stone never.
+pub const CLAY: u8 = 0
+// The dam itself. It heaps itself back up after a release.
+pub const EARTH: u8 = 1
+pub const STONE: u8 = 2
+// The great bank at the head of the valley.
+pub const BANK: u8 = 3
+// Banks raised by hand, and sticks laid by beavers.
+pub const BERM: u8 = 4
+
+pub const POOLS: u64 = 24
+pub const LIPS: u64 = 40
+pub const NONE: u32 = 255
+
+/// A basin on the staircase. Water stands at `level` before it spills.
+@repr(C) @derive(Copy)
+pub struct Pool {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    // Reach across and along the valley.
+    rx: f32 = 0.0
+    ry: f32 = 0.0
+    level: f32 = 0.0
+    depth: f32 = 0.0
+    // 0 round basin, 1 square cistern, 2 hanging garden, 3 spring.
+    shape: u32 = 0
+    area: f32 = 0.0
+    // Water held now, and when brimming.
+    held: f32 = 0.0
+    brim: f32 = 0.0
+    full: u32 = 0
+    // Seconds spent brimming, and lilies grown there.
+    still: f32 = 0.0
+}
+
+/// A low place in a rim, where one basin spills into the next.
+@repr(C) @derive(Copy)
+pub struct Lip {
+    a: u32 = 0
+    b: u32 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    dx: f32 = 0.0
+    dy: f32 = 1.0
+    level: f32 = 0.0
+    // Smoothed discharge, for wheels, chains and sound.
+    flow: f32 = 0.0
+    wet: u32 = 0
+}
+
+/// The live valley floor: ground, water and what grows on it.
+@repr(C)
+pub struct Land {
+    ground: [f32; 26624] = [0.0; 26624]
+    // The shape the valley had before anyone touched it, and the floor
+    // erosion can never pass.
+    first: [f32; 26624] = [0.0; 26624]
+    bed: [f32; 26624] = [0.0; 26624]
+    water: [f32; 26624] = [0.0; 26624]
+    // Discharge through the right and lower face of each column.
+    fx: [f32; 26624] = [0.0; 26624]
+    fy: [f32; 26624] = [0.0; 26624]
+    speed: [f32; 26624] = [0.0; 26624]
+    mud: [f32; 26624] = [0.0; 26624]
+    moist: [f32; 26624] = [0.0; 26624]
+    green: [f32; 26624] = [0.0; 26624]
+    // Fertile silt lying on the ground.
+    rich: [f32; 26624] = [0.0; 26624]
+    foam: [f32; 26624] = [0.0; 26624]
+    spare: [f32; 26624] = [0.0; 26624]
+    // What the renderer reads: ground, surface, flow; moisture, green, foam, mud.
+    // First and last-but-one face of each row that can be moving.
+    span0: [u32; 208] = [0; 208]
+    span1: [u32; 208] = [0; 208]
+    look_a: [f32; 106496] = [0.0; 106496]
+    look_b: [f32; 106496] = [0.0; 106496]
+    kind: [u8; 26624] = [0; 26624]
+    pool: [u8; 26624] = [0; 26624]
+    // Which spring's dam a column belongs to, counted from 1.
+    dam: [u8; 26624] = [0; 26624]
+    pools: [Pool; 24] = [Pool {}; 24]
+    pool_count: u32 = 0
+    lip_count: u32 = 0
+    lips: [Lip; 40] = [Lip {}; 40]
+    // Shared rim between each pair of basins: length and centre.
+    touch: [f32; 1728] = [0.0; 1728]
+}

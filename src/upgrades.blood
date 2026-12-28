@@ -1,0 +1,321 @@
+namespace sill
+
+// Names and descriptions here are the ones the game shows. tools/bindings.mjs
+// reads them, checks the numbering and hands them to the browser.
+
+// Branch Spade|What your own hands can do.
+/// Grandmother's Edge | The spade bites deeper with every pass.
+pub const EDGE: u64 = 0
+/// Ditching | Dig anywhere, not only the dam. Open lips, join basins, lead water off.
+pub const DITCH: u64 = 1
+/// The Barrow | Raise banks out of the earth you dig.
+pub const BARROW: u64 = 2
+/// Light Hand | The smaller the notch, the more its flood pays.
+pub const THRIFT: u64 = 3
+/// Reading the Seam | See the damp seam where the dam is weakest. Cut it and it goes twice as fast.
+pub const SEAM: u64 = 4
+/// Second Thought | Two seconds after you cut, the notch deepens itself once more.
+pub const ECHO: u64 = 5
+/// Heel and Toe | Your banks are trodden hard and hardly wash away.
+pub const TAMP: u64 = 6
+/// Twin Notch | A second notch opens on the far side of the dam, mirroring yours.
+pub const TWIN: u64 = 7
+/// Undercut | The dam falls in a slab instead of crumbling, and the first wave stands taller.
+pub const UNDERCUT: u64 = 8
+/// Quick Hands | The dam heaps back up in half the time. Bank a breach to close it early and keep the rest.
+pub const MENDER: u64 = 9
+/// Thumbnail | A notch no bigger than your thumb starts its chain at five.
+pub const THUMB: u64 = 10
+// Branch Spring|More water, sooner, and higher up.
+/// Open the Spring | The spring fills faster, and everything it touches pays a little more.
+pub const FLOW: u64 = 11
+/// Raise the Dam | A taller dam holds more water and drops it further.
+pub const CREST: u64 = 12
+/// Cold Water | Dry ground is satisfied with less, so every flood runs further.
+pub const COLD: u64 = 13
+/// Never Quite Dry | The spring keeps running while the dam is open.
+pub const RUNON: u64 = 14
+/// Artesian | Water leaves the notch as a jet.
+pub const JET: u64 = 15
+/// Over the Brim | Leave a full spring alone and it swells, up to half as much again.
+pub const OVER: u64 = 16
+/// The Big One | Every fourth filling is twice the size.
+pub const KING: u64 = 17
+/// Rain on the Sill | Rain crosses the valley between floods and tops up what you have filled.
+pub const RAIN: u64 = 18
+/// Hob's Valve | Ask Hob, and the springs fill at once. He needs forty seconds to get his breath back.
+pub const VALVE: u64 = 19
+/// The Cellar | A second filling waits underground and comes up the moment the dam is mended.
+pub const CELLAR: u64 = 20
+// Branch Torrent|Fast water that makes its own way.
+/// Loose Earth | The dam washes away faster once it starts.
+pub const LOOSE: u64 = 21
+/// White Water | Fast water pays for its own hurry.
+pub const WHITE: u64 = 22
+/// Cutting Water | Floods carve channels into bare clay. The valley changes shape as you play.
+pub const CARVE: u64 = 23
+/// Headlong | Water drags less and hits harder. Whatever it turns, tips or breaks pays more.
+pub const HEAD: u64 = 24
+/// Lip Breaker | A strong enough wave smashes the rim it goes over, and pays for the damage.
+pub const BREAK: u64 = 25
+/// Rolling Stones | Floods bring boulders down with them. Boulders open gates the rude way.
+pub const BOULDER: u64 = 26
+/// Oath of the Torrent | Everything water breaks, turns or tips pays more than double. Soaking pays a third less.
+pub const TORRENT: u64 = 27
+/// Freshet | Four seconds into a flood the spring heaves once more.
+pub const FRESHET: u64 = 28
+/// The Bore | The front of the flood stands up like a wall and climbs over low rims.
+pub const BORE: u64 = 29
+/// Cloudburst | A chain of twelve brings a storm down on the driest basin.
+pub const THUNDER: u64 = 30
+// Branch Patience|Slow water that stays where it's put.
+/// Deep Roots | Every thirsty patch of ground pays more for its drink.
+pub const ROOTS: u64 = 31
+/// Meadow Rent | Green ground pays by the second for as long as it's damp.
+pub const RENT: u64 = 32
+/// Still Water | A brimming basin pays by the second.
+pub const STILL: u64 = 33
+/// Mulch | Ground stays damp longer.
+pub const MULCH: u64 = 34
+/// Seep | Dampness creeps outward from wet ground by itself.
+pub const SEEP: u64 = 35
+/// Living Banks | Green rims grow a little taller and never wash away.
+pub const BANKS: u64 = 36
+/// Oath of Patience | Still water and meadows pay six times over, and more with every brimming basin, which also counts as one in a row. Soaking pays double. Machines pay a third less.
+pub const PATIENCE: u64 = 37
+/// Lilies | Basins that stay full grow lilies, and lilies treble what still water pays.
+pub const LILY: u64 = 38
+/// Morning Mist | Full basins breathe out mist that waters the ground around them.
+pub const MIST: u64 = 39
+/// Hundred-Year Grass | Grass walks onto dry clay on its own.
+pub const CREEP: u64 = 40
+// Branch Works|Timber, iron and things that trip each other.
+/// Wheelwright | Build water wheels in the lips between basins.
+pub const WHEEL: u64 = 41
+/// Carpentry | Timber for one more machine in every reach.
+pub const SLOT: u64 = 42
+/// The Nodding Spade | A tipping bucket with a spade tied on. It repeats your last notch whenever the spring is full.
+pub const NOD: u64 = 43
+/// Sluice Gates | Shut a lip and hold the water back. Tap the gate to let it go. It shuts itself after the flood.
+pub const GATE: u64 = 44
+/// Tipping Buckets | They fill, they tip, they send a wave on to the next thing.
+pub const BUCKET: u64 = 45
+/// Trip Floats | Gates open by themselves when their basin brims.
+pub const TRIP: u64 = 46
+/// Better Bearings | Wheels turn easier and pay more.
+pub const BEARING: u64 = 47
+/// The Cooper's Daughter | Bigger buckets, bigger waves.
+pub const COOPER: u64 = 48
+/// Gong Line | Brimming basins ring a gong. The chain waits twice as long for its next link.
+pub const GONG: u64 = 49
+/// Camshaft | A turning wheel throws open the gates below it.
+pub const CAM: u64 = 50
+/// A Spade That Learns | The Nodding Spade remembers your best notch, not your latest.
+pub const LEARN: u64 = 51
+/// Domino Frame | One bucket tips, and every bucket holding water tips after it.
+pub const DOMINO: u64 = 52
+// Branch Life|Things that arrive once there is something to drink.
+/// Seed Pods | Pods ride the flood and sprout into trees where they run aground on damp earth.
+pub const PODS: u64 = 53
+/// Reeds | Reeds root along wet rims, hold them together, and pay each time a flood spills past them.
+pub const REED: u64 = 54
+/// Ducks | Ducks. Each one afloat adds to everything you earn.
+pub const DUCK: u64 = 55
+/// Biscuit | A goat moves in below the dam. He did not ask about the dam.
+pub const GOAT: u64 = 56
+/// Beavers | A crew that dams a lip with sticks so you can breach it again.
+pub const BEAVER: u64 = 57
+/// Orchard | Trees pay more when their roots get wet.
+pub const ORCHARD: u64 = 58
+/// Frogs | Frogs move into full basins. A chain starts one link longer for every two of them.
+pub const FROG: u64 = 59
+/// Fish | Fish come back to basins that stay full, and jump when a flood arrives.
+pub const FISH: u64 = 60
+/// The Bee Road | Every grown tree adds to everything you earn.
+pub const BEES: u64 = 61
+/// Beaver Cousins | More beavers. Higher dams, built in half the time.
+pub const COUSINS: u64 = 62
+// Branch Silt|What the water carries, and where it lets go.
+/// Rich Silt | Muddy water leaves dark ground behind, and dark ground pays more for a drink.
+pub const RICH: u64 = 63
+/// New Land | Settling silt builds the ground up. Fill hollows, make islands.
+pub const DELTA: u64 = 64
+/// Sun Brick | Banks need no earth from the barrow.
+pub const BRICK: u64 = 65
+/// Loam | Grass grows three times as fast on silt.
+pub const LOAM: u64 = 66
+/// Gold in the Pan | Digging silted ground turns up flecks of gold.
+pub const GOLD: u64 = 67
+/// Mudlarks | Floods wash up things people lost. Each different find raises everything you earn.
+pub const LARK: u64 = 68
+/// Slip Glaze | Fine silt seals the basins. They leak half as fast.
+pub const GLAZE: u64 = 69
+/// The Long Fan | Silt pays as it lands.
+pub const FAN: u64 = 70
+// Branch Pipes|Copper, brass and Hob's voice.
+/// Siphons | Copper pipes that lift water into gardens above it.
+pub const SIPHON: u64 = 71
+/// Wider Pipe | Siphons carry more.
+pub const PIPE: u64 = 72
+/// Hanging Gardens | Gardens flower. Their ground and their basins pay five times over.
+pub const GARDEN: u64 = 73
+/// Ring Main | Part of the water that leaves the valley is piped back to the spring.
+pub const MAIN: u64 = 74
+/// The Hum | The pipes hum when the moment is right. Cut on the hum and the whole flood pays half as much again.
+pub const HUM: u64 = 75
+/// The Tally Wall | Each different lip a flood spills over adds to what that flood pays.
+pub const TALLY: u64 = 76
+/// Pump Rods | Turning wheels drive the siphons, full basin or not.
+pub const PUMP: u64 = 77
+/// Under-cistern | Reaches you've left keep more of their water moving.
+pub const UNDER: u64 = 78
+// Branch Old Ways|What the valley remembers after the dry. Paid for in memory, kept for good.
+/// Water Remembers | Everything pays more, for good.
+pub const REMEMBER: u64 = 79
+/// Old Channels | After the dry, more of your green comes back by itself.
+pub const CHANNEL: u64 = 80
+/// Heirloom | Start each year with the edge already on the spade.
+pub const HEIRLOOM: u64 = 81
+/// Apprentice | The Nodding Spade is there from the first day of the year.
+pub const APPRENTICE: u64 = 82
+/// First Water | The first flood of each year pays three times over.
+pub const FIRSTWATER: u64 = 83
+/// Long Days | Chains wait longer for their next link.
+pub const LONGDAY: u64 = 84
+/// Watershed | Reaches you've left send down twice as much.
+pub const SHED: u64 = 85
+/// Grandmother's Map | See where the water will go before you cut.
+pub const MAP: u64 = 86
+/// Spare Timber | Room for two more machines in every reach.
+pub const TIMBER: u64 = 87
+/// Both Hands | The oath you didn't swear stops holding its best work back.
+pub const BOTH: u64 = 88
+/// Weather Eye | Choose each new year's weather.
+pub const WEATHER: u64 = 89
+/// Deep Memory | The dry teaches you more.
+pub const DEEP: u64 = 90
+/// Night Shift | More comes in while you're away, for longer.
+pub const NIGHT: u64 = 91
+/// Tall Stories | Links in a chain are worth more.
+pub const TALES: u64 = 92
+/// Spring Tide | The first three fillings of each year are twice the size.
+pub const TIDE: u64 = 93
+/// The Family Trade | What you spend on the spade comes back at the dry as extra memory.
+pub const TRADE: u64 = 94
+/// Ninety Years | Every year you've worked adds to everything you earn.
+pub const NINETY: u64 = 95
+
+pub const UPGRADES: u64 = 96
+pub const OLD_WAYS: u64 = 79
+
+/// What an upgrade costs and what it waits for. `need` is another upgrade,
+/// `reach` the reach it first appears in, `oath` 1 torrent or 2 patience:
+/// those open only once that oath is sworn, and only one can be.
+@derive(Copy)
+pub struct Card {
+    cost: f64 = 0.0
+    grow: f64 = 1.0
+    top: u32 = 1
+    need: u64 = 255
+    reach: u32 = 0
+    oath: u32 = 0
+}
+
+pub const CARDS: [Card; 96] = [
+    Card { cost: 30.0, grow: 3.2, top: 5 },
+    Card { cost: 210.0, need: 0 },
+    Card { cost: 640.0, need: 1 },
+    Card { cost: 100.0, grow: 5.0, top: 4, need: 0 },
+    Card { cost: 1600.0, need: 3 },
+    Card { cost: 2400.0, need: 3 },
+    Card { cost: 135000.0, need: 2, reach: 1 },
+    Card { cost: 900000.0, need: 5, reach: 1 },
+    Card { cost: 390000.0, need: 4, reach: 1, oath: 1 },
+    Card { cost: 5200.0, need: 2 },
+    Card { cost: 140000000.0, need: 8, reach: 2 },
+    Card { cost: 25.0, grow: 3.4, top: 6 },
+    Card { cost: 130.0, grow: 5.5, top: 4, need: 11 },
+    Card { cost: 240.0, grow: 6.0, top: 3, need: 11 },
+    Card { cost: 3000.0, need: 13 },
+    Card { cost: 330000.0, need: 12, reach: 1, oath: 1 },
+    Card { cost: 17500.0, need: 12, oath: 2, reach: 1 },
+    Card { cost: 720000.0, need: 12, reach: 1, oath: 1 },
+    Card { cost: 1350000.0, need: 14, reach: 1 },
+    Card { cost: 12000.0, need: 14 },
+    Card { cost: 300000000.0, need: 17, reach: 2 },
+    Card { cost: 90.0, grow: 5.0, top: 3 },
+    Card { cost: 380.0, grow: 5.0, top: 4, need: 21 },
+    Card { cost: 4800.0, need: 22 },
+    Card { cost: 1400.0, grow: 6.0, top: 3, need: 22 },
+    Card { cost: 105000.0, need: 27, reach: 1, oath: 1 },
+    Card { cost: 600000.0, need: 25, reach: 1, oath: 1 },
+    Card { cost: 40000.0, need: 24, reach: 1, oath: 1 },
+    Card { cost: 2250000.0, need: 26, reach: 1, oath: 1 },
+    Card { cost: 440000000.0, need: 28, reach: 2, oath: 1 },
+    Card { cost: 1800000000.0, need: 29, reach: 2, oath: 1 },
+    Card { cost: 70.0, grow: 5.0, top: 4 },
+    Card { cost: 340.0, grow: 5.0, top: 4, need: 31 },
+    Card { cost: 1200.0, grow: 5.5, top: 4, need: 32 },
+    Card { cost: 1900.0, need: 32 },
+    Card { cost: 105000.0, need: 37, oath: 2, reach: 1 },
+    Card { cost: 1500000.0, need: 35, reach: 1, oath: 2 },
+    Card { cost: 40000.0, need: 33, reach: 1, oath: 2 },
+    Card { cost: 375000.0, need: 37, reach: 1, oath: 2 },
+    Card { cost: 440000000.0, need: 38, reach: 2, oath: 2 },
+    Card { cost: 1800000000.0, need: 39, reach: 2, oath: 2 },
+    Card { cost: 80.0 },
+    Card { cost: 420.0, grow: 2.6, top: 7, need: 41 },
+    Card { cost: 160.0, need: 41 },
+    Card { cost: 900.0, need: 42 },
+    Card { cost: 22000.0, need: 44, reach: 1 },
+    Card { cost: 240000.0, need: 44, reach: 1 },
+    Card { cost: 800.0, grow: 5.0, top: 4, need: 41 },
+    Card { cost: 450000.0, grow: 6.0, top: 3, need: 45, reach: 1, oath: 1 },
+    Card { cost: 360000.0, need: 46, reach: 1 },
+    Card { cost: 1125000.0, need: 46, reach: 1, oath: 1 },
+    Card { cost: 570000.0, need: 43, reach: 1 },
+    Card { cost: 180000000.0, need: 48, reach: 2, oath: 1 },
+    Card { cost: 480.0 },
+    Card { cost: 2600.0, need: 53 },
+    Card { cost: 1100.0, grow: 5.0, top: 4, need: 53 },
+    Card { cost: 4200.0, need: 55 },
+    Card { cost: 210000.0, need: 54, reach: 1 },
+    Card { cost: 3600.0, grow: 5.5, top: 4, need: 53 },
+    Card { cost: 480000.0, need: 55, reach: 1, oath: 2 },
+    Card { cost: 1650000.0, need: 59, reach: 1, oath: 2 },
+    Card { cost: 3900000.0, need: 58, reach: 1, oath: 2 },
+    Card { cost: 104000000.0, need: 57, reach: 2 },
+    Card { cost: 90000.0, grow: 6.0, top: 4, reach: 1 },
+    Card { cost: 900000.0, need: 63, reach: 1 },
+    Card { cost: 675000.0, need: 63, reach: 1 },
+    Card { cost: 1950000.0, need: 64, reach: 1, oath: 2 },
+    Card { cost: 76000000.0, need: 65, reach: 2 },
+    Card { cost: 300000.0, need: 63, reach: 1 },
+    Card { cost: 240000000.0, need: 63, reach: 2, oath: 2 },
+    Card { cost: 7200000000.0, need: 64, reach: 3 },
+    Card { cost: 30000000.0, reach: 2 },
+    Card { cost: 80000000.0, grow: 5.0, top: 4, need: 71, reach: 2 },
+    Card { cost: 360000000.0, need: 71, reach: 2 },
+    Card { cost: 600000000.0, need: 72, reach: 2 },
+    Card { cost: 52000000.0, need: 71, reach: 2 },
+    Card { cost: 160000000.0, need: 75, reach: 2 },
+    Card { cost: 8640000000.0, need: 74, reach: 3 },
+    Card { cost: 480000000.0, need: 76, reach: 2 },
+    Card { cost: 1.0, grow: 1.55, top: 12 },
+    Card { cost: 2.0 },
+    Card { cost: 2.0 },
+    Card { cost: 3.0 },
+    Card { cost: 3.0 },
+    Card { cost: 5.0 },
+    Card { cost: 6.0 },
+    Card { cost: 4.0 },
+    Card { cost: 9.0 },
+    Card { cost: 60.0, need: 79 },
+    Card { cost: 12.0 },
+    Card { cost: 16.0 },
+    Card { cost: 8.0 },
+    Card { cost: 14.0, grow: 2.2, top: 3 },
+    Card { cost: 10.0 },
+    Card { cost: 20.0 },
+    Card { cost: 30.0 }
+]

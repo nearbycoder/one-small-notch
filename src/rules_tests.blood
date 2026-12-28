@@ -1,0 +1,101 @@
+namespace sill
+
+// The rules that can be checked without playing. The played ones are in tests/.
+
+priv fn none() -> [u32; 96] { [0; 96] }
+
+test "every card costs something, can be bought and stops somewhere" {
+    for id in 0..UPGRADES {
+        let c = CARDS[id]
+        assert c.cost > 0.0
+        assert c.top >= 1
+        assert c.grow >= 1.0
+        assert c.reach < 4
+        assert c.need >= UPGRADES || c.need != id
+    }
+}
+
+test "every card can be reached from nothing" {
+    for id in 0..UPGRADES {
+        let at = id
+        let steps: u32 = 0
+        while at < UPGRADES && steps < 20 {
+            at = CARDS[at].need
+            steps += 1
+        }
+        assert steps < 20
+    }
+}
+
+test "a card never needs one from a later reach" {
+    for id in 0..UPGRADES {
+        let need = CARDS[id].need
+        let from = if need < UPGRADES { CARDS[need].reach } else { 0 }
+        assert from <= CARDS[id].reach
+    }
+}
+
+test "prices climb with each rank" {
+    let rank = none()
+    let first = price(rank, FLOW)
+    rank[FLOW] = 1
+    assert price(rank, FLOW) > first * 2.0
+}
+
+test "the oaths shut each other out" {
+    let rank = none()
+    rank[ROOTS] = 1
+    rank[TORRENT] = 1
+    assert gate_of(rank, PATIENCE, 4) == 4
+    let mild = none()
+    mild[PATIENCE] = 1
+    assert gate_of(mild, TORRENT, 4) == 4
+}
+
+test "both hands opens the other side but not the other oath" {
+    let rank = none()
+    rank[TORRENT] = 1
+    rank[BOTH] = 1
+    rank[STILL] = 1
+    assert gate_of(rank, PATIENCE, 4) == 4
+    assert gate_of(rank, SEEP, 4) == 0
+}
+
+test "torrent feeds machines and patience feeds the ground" {
+    let plain = stats_of(none(), 0)
+    let rank = none()
+    rank[TORRENT] = 1
+    let hard = stats_of(rank, 0)
+    assert hard.works > plain.works * 2.0
+    assert hard.soak < plain.soak
+    let mild = none()
+    mild[PATIENCE] = 1
+    let soft = stats_of(mild, 0)
+    assert soft.soak > plain.soak * 2.0
+    assert soft.works < plain.works
+}
+
+test "every stat a rank touches moves the right way" {
+    let plain = stats_of(none(), 0)
+    let rank = none()
+    for id in 0..UPGRADES { rank[id] = if id == PATIENCE { 0 } else { 1 } }
+    let s = stats_of(rank, 1)
+    assert s.dig > plain.dig
+    assert s.rate > plain.rate
+    assert s.rise > plain.rise
+    assert s.thirst < plain.thirst
+    assert s.dry < plain.dry
+    assert s.leak < plain.leak
+    assert s.window > plain.window
+    assert s.slots > plain.slots
+    assert s.recall > plain.recall
+    assert s.hours > plain.hours
+}
+
+test "tasks ask for something and pay for it" {
+    for t in 0..(TASKS_EACH * 4).to_u64() {
+        assert TASKS[t].need > 0.0
+        assert TASKS[t].pay > 0.0
+        if t > 0 { assert TASKS[t].pay > TASKS[t - 1].pay }
+    }
+}

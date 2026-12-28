@@ -1,0 +1,256 @@
+namespace sill
+
+pub const RIM: f32 = 0.38
+pub const DAM: f32 = 0.62
+
+/// Signed distance to a basin's edge, in columns.
+pub fn away(p: Pool, x: f32, y: f32) -> f32 {
+    let dx = (x - p.x).abs()
+    let dy = (y - p.y).abs()
+    if p.shape == 1 {
+        most(dx - p.rx, dy - p.ry)
+    } else {
+        let s = p.rx / p.ry
+        (dx * dx + dy * dy * s * s).sqrt() - p.rx
+    }
+}
+
+@derive(Copy)
+struct Nearest {
+    a: u64 = 0
+    b: u64 = 0
+    edge: f32 = 0.0
+}
+
+priv fn nearest(l: Land, x: f32, y: f32) -> Nearest {
+    let a: u64 = 0
+    let b: u64 = 0
+    let da: f32 = 9999.0
+    let db: f32 = 9999.0
+    for p in 0..l.pool_count.to_u64() {
+        let d = away(l.pools[p], x, y)
+        if d < da {
+            db = da
+            b = a
+            da = d
+            a = p
+        } else if d < db {
+            db = d
+            b = p
+        }
+    }
+    Nearest { a, b, edge: (db - da) * 0.5 }
+}
+
+/// Raise the staircase from its plan: basins, rims that step down the hill,
+/// valley walls, and whatever stands at the head.
+pub fn raise(mut l: Land, plan: Plan) {
+    let seed = plan.seed
+    for i in 0..1728u64 { l.touch[i] = 0.0 }
+    for y in 0..H {
+        for x in 0..W {
+            let i = y * W + x
+            let px = x.to_f32()
+            let py = y.to_f32()
+            let bend = plan.bend
+            let wx = px + fbm(px * 0.055, py * 0.055, seed) * bend
+            let wy = py + fbm(px * 0.055 + 40.0, py * 0.055, seed + 3) * bend
+            let near = nearest(l, wx, wy)
+            let a = near.a
+            let b = near.b
+            let e = near.edge
+            let p = l.pools[a]
+            let q = l.pools[b]
+            let hewn = p.shape == 1 || q.shape == 1
+            let pa = p.shape == 3 && p.level > q.level
+            let pb = q.shape == 3 && q.level > p.level
+            let dam = pa || pb
+            let bowl = if hewn { ramp(1.0, 2.2, e) } else { ramp(1.2, 6.5, e) }
+            let rough: f32 = if hewn { 0.02 } else { 0.07 }
+            let floor = p.level - p.depth * bowl + noise(px * 0.16, py * 0.16, seed + 5) * rough
+            let high = most(p.level, q.level)
+            let lump: f32 = if hewn { 0.0 } else { noise(px * 0.12, py * 0.12, seed + 9) * 0.07 }
+            let crest = high + if dam { DAM } else { plan.rim } + lump
+            let h = floor
+            if dam {
+                // The dam is a broad bank you can stand on.
+                h = most(floor, mix(crest, floor, ramp(2.3, if pa { 5.2 } else { 6.6 }, e)))
+            } else if hewn {
+                h = mix(crest, floor, ramp(1.3, 2.1, e))
+            } else if p.level >= q.level {
+                h = mix(crest, floor, ramp(1.1, 3.4, e))
+            } else {
+                h = mix(crest, floor, ramp(0.4, 3.0, e))
+            }
+            let kind = if hewn { STONE } else { CLAY }
+            let owner: u8 = 0
+            if dam && e < 7.0 {
+                kind = EARTH
+                owner = if pa { spring_of(plan, a) } else { spring_of(plan, b) }
+            }
+            // Valley walls. The far side stands high, the near side stays low.
+            let left = 5.0 + noise(py * 0.05, 3.0, seed) * 3.5
+            let right = 122.0 + noise(py * 0.05, 9.0, seed) * 3.5
+            let wall = most(left - px, px - right)
+            let tall = if px < 64.0 { plan.wall } else { plan.wall * 0.4 }
+            h = mix(h, high + tall + noise(px * 0.2, py * 0.09, seed + 21) * 0.5, ramp(-2.5, 2.6, wall))
+            if wall > 0.0 {
+                kind = CLAY
+                owner = 0
+            }
+            // The head of the valley: the great bank, or the step down from above.
+            let head = plan.head_y + noise(px * 0.05, 1.0, seed + 30) * 2.5 - py
+            if head > -7.0 {
+                let top = plan.head + noise(px * 0.1, py * 0.1, seed + 31) * 0.25
+                if !plan.great {
+                    let gap = (px - plan.inlet).abs()
+                    top = mix(l.pools[0].level + 0.35, top, ramp(5.0, 12.0, gap))
+                }
+                h = mix(h, top, ramp(-6.0, if plan.great { 11.0 } else { 3.0 }, head))
+                if head > -3.0 {
+                    kind = if plan.great { BANK } else { CLAY }
+                    owner = 0
+                }
+            }
+            if plan.rock_x > 0.0 {
+                let rx = px - plan.rock_x
+                let ry = py - plan.rock_y
+                let far = (rx * rx + ry * ry).sqrt() + noise(px * 0.3, py * 0.3, seed + 40) * 1.2
+                if far < 8.5 {
+                    h = most(h, mix(-6.5, h, ramp(4.6, 8.5, far)))
+                    kind = STONE
+                }
+            }
+            l.ground[i] = h
+            l.kind[i] = kind
+            l.pool[i] = a.to_u8()
+            l.dam[i] = owner
+            l.water[i] = 0.0
+            l.fx[i] = 0.0
+            l.fy[i] = 0.0
+            l.moist[i] = 0.0
+            l.green[i] = 0.0
+            l.rich[i] = 0.0
+            l.mud[i] = 0.0
+            l.foam[i] = 0.0
+            l.speed[i] = 0.0
+            if e < 1.0 && wall < -5.0 && head < -8.0 && y < 200 && a != b {
+                let k = (if p.level > q.level { a * POOLS + b } else { b * POOLS + a }) * 3
+                l.touch[k] += 1.0
+                l.touch[k + 1] += px
+                l.touch[k + 2] += py
+            }
+        }
+    }
+    find_lips(mut l)
+    for n in 0..l.lip_count.to_u64() { carve_lip(mut l, l.lips[n]) }
+    outlets(mut l, plan)
+    for i in 0..N {
+        l.first[i] = l.ground[i]
+        let give: f32 = match l.kind[i] {
+            1 => 3.8,
+            3 => 0.0,
+            2 => 0.0,
+            _ => 0.7
+        }
+        l.bed[i] = l.ground[i] - give
+        // Nothing under the dam can be cut below the ground it stands on.
+        if l.kind[i] == EARTH {
+            let p = l.pools[l.pool[i].to_u64()]
+            l.bed[i] = most(l.bed[i], p.level - p.depth)
+        }
+    }
+    survey(mut l)
+}
+
+priv fn spring_of(plan: Plan, pool: u64) -> u8 {
+    for s in 0..4u64 {
+        if plan.springs[s].to_u64() == pool { return s.to_u8() + 1 }
+    }
+    0
+}
+
+/// Every basin spills into the lower basins it shares enough rim with.
+priv fn find_lips(mut l: Land) {
+    l.lip_count = 0
+    for a in 0..l.pool_count.to_u64() {
+        if l.pools[a].shape == 3 { continue }
+        for b in 0..l.pool_count.to_u64() {
+            let k = (a * POOLS + b) * 3
+            let n = l.touch[k]
+            if a == b || n < 14.0 || l.lip_count.to_u64() >= LIPS { continue }
+            if l.pools[b].shape == 3 { continue }
+            let p = l.pools[a]
+            let q = l.pools[b]
+            let cx = l.touch[k + 1] / n
+            let cy = l.touch[k + 2] / n
+            let dx = q.x - p.x
+            let dy = q.y - p.y
+            let d = (dx * dx + dy * dy).sqrt()
+            // Hewn walls spill straight across, clay rims along the slope.
+            let ux = dx / d
+            let uy = dy / d
+            if p.shape == 1 && q.shape == 1 {
+                if ux.abs() > uy.abs() {
+                    ux = if ux > 0.0 { 1.0 } else { -1.0 }
+                    uy = 0.0
+                } else {
+                    ux = 0.0
+                    uy = if uy > 0.0 { 1.0 } else { -1.0 }
+                }
+            }
+            let drop = hash(a.to_i32(), b.to_i32(), 77) * 0.12
+            l.lips[l.lip_count.to_u64()] = Lip { a: a.to_u32(), b: b.to_u32(), x: cx, y: cy, dx: ux, dy: uy, level: p.level - drop }
+            l.lip_count += 1
+        }
+    }
+}
+
+priv fn carve_lip(mut l: Land, lip: Lip) {
+    for oy in 0..19u64 {
+        for ox in 0..19u64 {
+            let x = (lip.x + ox.to_f32() - 9.0).round()
+            let y = (lip.y + oy.to_f32() - 9.0).round()
+            if x < 1.0 || y < 1.0 || x > 126.0 || y > 206.0 { continue }
+            let i = y.to_u64() * W + x.to_u64()
+            let rx = x - lip.x
+            let ry = y - lip.y
+            let along = rx * lip.dx + ry * lip.dy
+            let side = (rx * lip.dy - ry * lip.dx).abs()
+            let t = (1.0 - ramp(1.4, 3.6, side)) * (1.0 - ramp(4.5, 8.0, along.abs()))
+            let g = l.ground[i]
+            if g > lip.level && l.kind[i] != EARTH { l.ground[i] = mix(g, lip.level, t) }
+        }
+    }
+}
+
+/// The last rows fall away so water can leave the valley.
+priv fn outlets(mut l: Land, plan: Plan) {
+    for y in 200..H {
+        for x in 8..119u64 {
+            let i = y * W + x
+            let p = l.pools[l.pool[i].to_u64()]
+            let t = ramp(199.0, 206.0, y.to_f32())
+            let gap = ramp(6.0, 11.0, (x.to_f32() - p.x).abs())
+            let edge = p.level + plan.rim * 0.8 * gap - 0.05
+            let rim = mix(l.ground[i], edge, ramp(199.0, 202.0, y.to_f32()))
+            l.ground[i] = mix(rim, p.level - 1.6, ramp(203.0, 206.5, y.to_f32()) * t)
+        }
+    }
+}
+
+/// Measure each basin: its columns and how much it holds when brimming.
+pub fn survey(mut l: Land) {
+    for p in 0..POOLS {
+        l.pools[p].area = 0.0
+        l.pools[p].brim = 0.0
+    }
+    for i in 0..N {
+        let p = l.pool[i].to_u64()
+        let d = l.pools[p].level - l.first[i]
+        if d > 0.02 && i / W < 201 {
+            l.pools[p].area += 1.0
+            l.pools[p].brim += d
+        }
+    }
+}

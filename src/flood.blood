@@ -1,0 +1,294 @@
+namespace sill
+
+/// Pay in marks, before the reach and lasting bonuses.
+pub fn earn(mut w: World, base: f64) -> f64 {
+    let life = 1.0 + w.ducks.to_f32() * w.stats.duck + (if has(w, BEES) { w.grown.to_f32() * 0.02 } else { 0.0 })
+    let finds = 1.0 + 0.05 * count_bits(w.book.finds).to_f32()
+    let v = base * reach_pay(w) * (w.stats.all * life * finds * weather_pay(w)).to_f64()
+    if w.mode == 3 { return v }
+    w.book.marks += v
+    w.book.year_marks += v
+    w.book.life_marks += v
+    w.pace_pay += v
+    v
+}
+
+priv fn weather_pay(w: World) -> f32 {
+    match w.book.weather { 1 => 1.8, 3 => 1.15, 4 => 1.2, _ => 1.0 }
+}
+
+pub fn count_bits(v: u32) -> u32 {
+    let n: u32 = 0
+    for i in 0..32u32 { if (v >> i) & 1 == 1 { n += 1 } }
+    n
+}
+
+/// What the running flood multiplies its pay by.
+pub fn flood_mult(w: World) -> f32 {
+    let f = w.flood
+    if f.on == 0 { return 1.0 }
+    let tally = if has(w, TALLY) { 1.0 + 0.04 * f.spills.to_f32() } else { 1.0 }
+    f.thrift * f.bonus * tally * (1.0 + w.stats.chain * f.links.to_f32())
+}
+
+/// One more thing the flood set off. Each link raises the pay of the next.
+pub fn link(mut w: World, kind: u32, which: u32, x: f32, y: f32, base: f64) {
+    if w.flood.on == 1 {
+        w.flood.links += 1
+        w.flood.link_time = w.stats.window
+        if w.flood.links > w.book.best_links && w.mode != 3 { w.book.best_links = w.flood.links }
+    }
+    let v = earn(mut w, base * flood_mult(w).to_f64())
+    w.flood.pay += v
+    say(mut w, kind, which, x, y, v)
+    if w.flood.links == 12 && w.flood.storm == 0 && has(w, THUNDER) {
+        w.flood.storm = 1
+        cloudburst(mut w)
+    }
+}
+
+/// The driest basin gets everything the sky has.
+priv fn cloudburst(mut w: World) {
+    let best: u64 = 1
+    let low: f32 = 9.0
+    for p in 1..w.land.pool_count.to_u64() {
+        let q = w.land.pools[p]
+        if q.shape == 3 || q.brim < 1.0 { continue }
+        let f = q.held / q.brim
+        if f < low {
+            low = f
+            best = p
+        }
+    }
+    w.storm = 3.0
+    w.storm_pool = best.to_u32()
+    say(mut w, SAY_STORM, best.to_u32(), w.land.pools[best].x, w.land.pools[best].y, 0.0)
+}
+
+/// A spring has broken through its dam.
+pub fn begin_flood(mut w: World, s: u64) {
+    let sp = w.springs[s]
+    if w.flood.on == 1 && w.flood.age < 5.0 {
+        // Another spring joined the same wave.
+        w.flood.bonus *= 1.35
+        say(mut w, SAY_BREACH, s.to_u32(), sp.cut_x, sp.cut_y, 1.0)
+        goal(mut w, GOAL_WAVE, 1.0)
+        return
+    }
+    if w.flood.on == 1 { end_flood(mut w) }
+    let spare = 1.0 - sat((sp.dug - 7.0) / 34.0)
+    let f = Flood { on: 1, spring: s.to_u32(), dug: sp.dug }
+    f.thrift = 1.0 + (w.stats.thrift - 1.0) * spare
+    if sp.on_seam == 1 && has(w, SEAM) { f.thrift *= 1.4 }
+    f.bonus = 1.0
+    if sp.hum > 0.0 && has(w, HUM) {
+        f.bonus *= 1.5
+        say(mut w, SAY_HUM, s.to_u32(), sp.cut_x, sp.cut_y, 0.0)
+    }
+    if has(w, FIRSTWATER) && w.book.year_clock > 0.0 && w.book.totals[11] == 0.0 { f.bonus *= 3.0 }
+    f.links = (if has(w, THUMB) && sp.dug < 14.0 { 5 } else { 0 }) + (if has(w, FROG) { w.frogs / 2 } else { 0 })
+        + (if has(w, PATIENCE) { w.calm.to_u32() } else { 0 })
+    f.link_time = w.stats.window
+    w.flood = f
+    w.book.floods += 1
+    w.book.totals[11] += 1.0
+    w.notches += 1
+    if has(w, FRESHET) { w.freshet = 4.0 }
+    if has(w, BORE) { w.bore = 7.0 }
+    for i in 0..256u64 { w.book.plants[i].drank = 0 }
+    for i in 0..LIPS {
+        w.land.lips[i].wet = 0
+        w.rigs[i].used = 0
+    }
+    // The Nodding Spade is shown every notch, and later only keeps the good ones.
+    w.pending_n = 0
+    if sp.strokes > 0 {
+        w.pending_n = sp.strokes
+        for i in 0..72u64 { w.pending[i] = sp.memo[i] }
+        if !has(w, LEARN) || w.springs[s].kept == 0 {
+            w.springs[s].kept = sp.strokes
+            w.springs[s].keep_pay = 0.0
+            for i in 0..72u64 { w.springs[s].keep[i] = sp.memo[i] }
+        }
+    }
+    say(mut w, SAY_BREACH, s.to_u32(), sp.cut_x, sp.cut_y, 0.0)
+    launch_floats(mut w, s)
+    goal(mut w, GOAL_BREACH, 1.0)
+    if s > 0 { goal(mut w, GOAL_POND, 1.0) }
+}
+
+pub fn end_flood(mut w: World) {
+    let f = w.flood
+    if f.on == 0 { return }
+    w.last = f
+    w.flood.on = 0
+    // A year's first water is a gift. It doesn't raise what Hob expects.
+    let fair = if has(w, FIRSTWATER) && w.book.totals[11] < 1.5 { f.pay / 3.0 } else { f.pay }
+    if fair > w.book.best_pay && w.mode != 3 { w.book.best_pay = fair }
+    if w.mode != 3 { w.book.totals[12] = std.f64.max(w.book.totals[12], fair) }
+    let s = f.spring.to_u64()
+    if w.pending_n > 0 && f.pay > w.springs[s].keep_pay {
+        w.springs[s].keep_pay = f.pay
+        w.springs[s].kept = w.pending_n
+        for i in 0..72u64 { w.springs[s].keep[i] = w.pending[i] }
+    }
+    w.pending_n = 0
+    // The keepers go round and shut their gates again.
+    for i in 0..w.land.lip_count.to_u64() {
+        if w.rigs[i].kind == RIG_GATE {
+            w.rigs[i].shut = 1
+            if w.mode == 0 { w.book.shut[w.book.reach.to_u64() * LIPS + i] = 1 }
+        }
+    }
+    say(mut w, SAY_RECEIPT, f.links, 0.0, 0.0, f.pay)
+}
+
+/// Lips, basins and the clock of the running flood. Called every step.
+pub fn watch_flood(mut w: World) {
+    for i in 0..w.land.lip_count.to_u64() {
+        let l = w.land.lips[i]
+        let c = l.y.round().to_u64() * W + l.x.round().to_u64()
+        let q: f32 = 0.0
+        for k in 0..3u64 {
+            let j = c + k * W - W
+            for m in 0..3u64 {
+                let n = j + m - 1
+                q += w.land.fx[n] * l.dx + w.land.fy[n] * l.dy
+            }
+        }
+        q = q / 3.0
+        let flow = l.flow + (most(q, 0.0) - l.flow) * 0.08
+        w.land.lips[i].flow = flow
+        if flow > 0.10 && l.wet == 0 && w.flood.on == 1 {
+            w.land.lips[i].wet = 1
+            w.flood.spills += 1
+            let reeds = if has(w, REED) { 2.4 * w.land.green[c] } else { 0.0 }
+            link(mut w, SAY_SPILL, i.to_u32(), l.x, l.y, (0.7 + reeds).to_f64())
+        }
+        if has(w, BREAK) && flow > 0.62 && w.rigs[i].kind == 0 && w.land.lips[i].wet == 1 && w.flood.on == 1 {
+            w.land.lips[i].wet = 2
+            smash(mut w.land, l.x, l.y, 4.2, 0.4)
+            link(mut w, SAY_BREAK, i.to_u32(), l.x, l.y, 6.0 * w.stats.works.to_f64())
+            goal(mut w, GOAL_BREAK, 1.0)
+        }
+    }
+    if w.flood.on == 1 {
+        w.flood.age += DT
+        w.flood.link_time -= DT
+        let calm = w.flood.link_time <= 0.0 && w.springs[w.flood.spring.to_u64()].state != LOOSED
+        w.flood.quiet = if calm { w.flood.quiet + DT } else { 0.0 }
+        if w.flood.quiet > 2.5 || w.flood.age > 90.0 { end_flood(mut w) }
+    }
+}
+
+/// Lower a round patch of rim.
+pub fn smash(mut l: Land, x: f32, y: f32, r: f32, depth: f32) {
+    let x0 = most(1.0, x - r).to_u64()
+    let y0 = most(1.0, y - r).to_u64()
+    for j in y0..least(y + r + 1.0, 200.0).to_u64() {
+        for i in x0..least(x + r + 1.0, 126.0).to_u64() {
+            let dx = i.to_f32() - x
+            let dy = j.to_f32() - y
+            let t = 1.0 - ramp(r * 0.5, r, (dx * dx + dy * dy).sqrt())
+            let n = j * W + i
+            if t > 0.0 && l.kind[n] != BANK { l.ground[n] = most(l.first[n] - 0.6, l.ground[n] - depth * t) }
+        }
+    }
+}
+
+/// Basins: what they hold, when they brim, what still water pays. Every sixth step.
+pub fn watch_basins(mut w: World, dt: f32) {
+    let count = w.land.pool_count.to_u64()
+    let held: [f32; 24] = [0.0; 24]
+    let tops: [f32; 24] = [0.0; 24]
+    for p in 0..24u64 { tops[p] = if w.land.pools[p].shape == 3 { 999.0 } else { w.land.pools[p].level + 0.06 } }
+    let far: u64 = 0
+    let damp: f32 = 0.0
+    let green: f32 = 0.0
+    let rent: f32 = 0.0
+    // A valley with too much on it drinks faster, so it never turns into one
+    // long lake and every flood still has somewhere to go.
+    let over: f32 = 0.0
+    let sink = if w.mode == 1 { 0.0 } else { 0.36 * ramp(3500.0, 11000.0, w.over) * dt }
+    for i in 0..N {
+        let d = w.land.water[i]
+        if d > 0.0 {
+            let q = w.land.pool[i].to_u64()
+            let top = w.land.ground[i] + d - tops[q]
+            if top > 0.0 {
+                let extra = least(top, d)
+                over += extra
+                d -= extra * sink
+                w.land.water[i] = d
+            }
+            held[q] += d
+            if d > 0.03 && w.flood.on == 1 { far = i }
+        }
+        let g = w.land.green[i]
+        if w.land.moist[i] > 0.15 {
+            damp += 1.0
+            rent += g
+        }
+        if g > 0.5 { green += 1.0 }
+    }
+    let row = (far / W).to_f32() / 200.0
+    if w.flood.on == 1 && row > w.flood.far {
+        w.flood.far = row
+        if w.mode != 3 { goal_most(mut w, GOAL_FAR, row) }
+    }
+    w.damp = damp
+    let calm = 1.0 + w.stats.calm * w.calm
+    w.over = over
+    w.green = green / 21000.0
+    goal_most(mut w, GOAL_GREEN, w.green)
+    let quiet: f64 = 0.0
+    if w.stats.rent > 0.0 { quiet += earn(mut w, (rent * w.stats.rent * calm * 0.00022 * dt).to_f64()) }
+    let frogs: u32 = 0
+    let brimming: u32 = 0
+    let gardens: u32 = 0
+    for p in 0..count {
+        let q = w.land.pools[p]
+        let was = q.full
+        w.land.pools[p].held = held[p]
+        if q.shape == 3 || q.brim < 1.0 { continue }
+        let f = held[p] / q.brim
+        let bed: f32 = if q.shape == 2 && has(w, GARDEN) { 5.0 } else { 1.0 }
+        if f >= 0.90 && was == 0 {
+            w.land.pools[p].full = 1
+            w.flood.basins += 1
+            if has(w, FISH) && q.still > 20.0 {
+                link(mut w, SAY_FISH, p.to_u32(), q.x, q.y, (1.5 + q.brim * 0.012).to_f64())
+            }
+            link(mut w, SAY_BASIN, p.to_u32(), q.x, q.y, (1.5 + q.brim * 0.011 * w.stats.basin * bed).to_f64())
+            goal(mut w, GOAL_BASIN, 1.0)
+            goal_most(mut w, GOAL_BASINS, w.flood.basins.to_f32())
+        }
+        if f < 0.74 { w.land.pools[p].full = 0 }
+        if f >= 0.74 { brimming += 1 }
+        // Water is still while a basin is at least half full.
+        if f >= 0.5 {
+            w.land.pools[p].still = least(q.still + dt, 240.0)
+            if has(w, FROG) { frogs += 1 }
+            if q.shape == 2 { gardens += 1 }
+            if w.stats.still > 0.0 {
+                let lily = if has(w, LILY) && q.still > 15.0 { 3.0 } else { 1.0 }
+                quiet += earn(mut w, (q.brim * 0.0016 * bed * w.stats.still * calm * lily * dt).to_f64())
+            }
+        } else {
+            w.land.pools[p].still = most(0.0, q.still - dt * 0.5)
+        }
+    }
+    w.frogs = frogs
+    w.calm = brimming.to_f32()
+    if w.flood.on == 1 {
+        w.flood.pay += quiet
+        // A cistern the last flood left full is still full in this one.
+        goal_most(mut w, GOAL_BASINS, most(w.flood.basins.to_f32(), brimming.to_f32()))
+        goal_most(mut w, GOAL_PAY, w.flood.pay.to_f32())
+    }
+    if brimming >= 8 { goal(mut w, GOAL_HOLD, dt) }
+    if w.book.year > 0 { goal_most(mut w, GOAL_YEARS, w.book.year.to_f32()) }
+    goal_most(mut w, GOAL_BRIM, brimming.to_f32())
+    goal_most(mut w, GOAL_GARDEN, gardens.to_f32())
+    goal_most(mut w, GOAL_CHAIN, w.flood.links.to_f32())
+}

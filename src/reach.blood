@@ -1,0 +1,167 @@
+namespace sill
+
+/// Put the current reach away as it stands.
+pub fn stow(mut w: World) {
+    if w.mode == 3 { return }
+    let r = w.book.reach.to_u64()
+    let o = r * N
+    for i in 0..N {
+        w.stow_ground[o + i] = if w.land.dam[i] > 0 { w.land.first[i] } else { w.land.ground[i] }
+        w.stow_water[o + i] = w.land.water[i]
+        w.stow_moist[o + i] = w.land.moist[i]
+        w.stow_green[o + i] = w.land.green[i]
+        w.stow_rich[o + i] = if w.land.dam[i] > 0 { 0.0 } else { w.land.rich[i] }
+    }
+    w.stowed[r] = 1
+}
+
+/// Raise a reach and lay whatever was done there back on top.
+pub fn enter(mut w: World, reach: u32) {
+    w.book.reach = reach
+    let plan = plan_reach(mut w.land, reach.to_u64(), 1)
+    raise(mut w.land, plan)
+    let o = reach.to_u64() * N
+    if w.stowed[reach.to_u64()] == 1 {
+        for i in 0..N {
+            w.land.moist[i] = sat(w.stow_moist[o + i])
+            w.land.green[i] = sat(w.stow_green[o + i])
+            w.land.water[i] = std.f32.clamp(w.stow_water[o + i], 0.0, 4.0)
+            if w.land.dam[i] > 0 { continue }
+            let f = w.land.first[i]
+            w.land.rich[i] = sat(w.stow_rich[o + i])
+            if w.land.kind[i] == CLAY {
+                let g = std.f32.clamp(w.stow_ground[o + i], w.land.bed[i], f + 2.4)
+                w.land.ground[i] = g
+                if g > f + 0.24 { w.land.kind[i] = BERM }
+            }
+        }
+    }
+    w.flood = Flood {}
+    w.pending_n = 0
+    for i in 0..48u64 { w.floats[i] = Float {} }
+    for i in 0..LIPS {
+        let k = w.book.rigs[reach.to_u64() * LIPS + i]
+        w.rigs[i] = Rig { kind: if rig_known(w, k) || k == 1 { k } else { 0 }, shut: w.book.shut[reach.to_u64() * LIPS + i] }
+        if i >= w.land.lip_count.to_u64() { w.rigs[i].kind = 0 }
+    }
+    find_pipes(mut w)
+    set_springs(mut w, plan)
+    raise_dams(mut w)
+    if w.stowed[reach.to_u64()] == 0 {
+        // Nobody has touched these dams in ninety years. They stand full.
+        for s in 0..4u64 {
+            if w.springs[s].pool == NONE { continue }
+            fill_up(mut w.land, w.springs[s].pool, brim_of(w, s))
+            w.springs[s].state = READY
+            w.springs[s].held = w.springs[s].full
+        }
+    }
+    settle_animals(mut w)
+    w.pace_pay = 0.0
+    w.pace_time = 0.0
+    w.passed = 0.0
+}
+
+/// Walk to another open reach.
+pub fn travel(mut w: World, reach: u32) -> bool {
+    if w.mode != 0 || reach >= w.book.opened || reach == w.book.reach { return false }
+    end_flood(mut w)
+    stow(mut w)
+    enter(mut w, reach)
+    true
+}
+
+/// Reaches left running by the Nodding Spade keep paying part of their best pace.
+pub fn distant_pay(w: World) -> f64 {
+    if !(has(w, NOD) || has(w, APPRENTICE)) { return 0.0 }
+    let sum: f64 = 0.0
+    for r in 0..w.book.opened.to_u64() {
+        if r.to_u32() != w.book.reach { sum += w.book.pace[r] }
+    }
+    sum * (w.stats.away * 0.4).to_f64()
+}
+
+/// Two minutes of pay make one reading; the best reading stands.
+pub fn keep_pace(mut w: World) {
+    w.pace_time += DT
+    if w.pace_time < 60.0 { return }
+    w.pace = w.pace_pay / w.pace_time.to_f64()
+    let r = w.book.reach.to_u64()
+    if w.pace > w.book.pace[r] { w.book.pace[r] = w.pace }
+    w.pace_pay = 0.0
+    w.pace_time = 0.0
+}
+
+/// Marks for time spent away. Capped, and always told to the player.
+pub fn away_pay(w: World, seconds: f64) -> f64 {
+    if !(has(w, NOD) || has(w, APPRENTICE)) { return 0.0 }
+    let cap = (w.stats.hours * 3600.0).to_f64()
+    let t = if !(seconds > 0.0) { 0.0 } else if seconds > cap { cap } else { seconds }
+    let sum: f64 = 0.0
+    for r in 0..w.book.opened.to_u64() { sum += w.book.pace[r] }
+    sum * t * 0.2
+}
+
+/// Raise another reach just long enough to be looked at, as it was left.
+pub fn show(mut w: World, reach: u32) {
+    let r = w.book.reach
+    enter(mut w, reach)
+    paint(mut w.land, false)
+    w.book.reach = r
+}
+
+/// Grandmother's Map: the road water takes from a cut at (x, y), basin by
+/// basin, over whatever has been dug and banked since. Always the lowest way
+/// out, which is what water does.
+pub fn trace_road(mut w: World, x: f32, y: f32) -> u32 {
+    w.trace_n = 0
+    if !has(w, MAP) { return 0 }
+    mark(mut w, x, y)
+    // Down the outside of the dam to the first ground that belongs to a basin.
+    let cx = std.f32.clamp(x, 3.0, 124.0)
+    let cy = std.f32.clamp(y, 3.0, 200.0)
+    let from = w.land.pool[cy.to_u64() * W + cx.to_u64()]
+    for _ in 0..40u64 {
+        let c = cy.to_u64() * W + cx.to_u64()
+        let best: u64 = c
+        for k in 0..5u64 {
+            let n = c + W + k - 2
+            if w.land.ground[n] < w.land.ground[best] - 0.001 || best == c { best = n }
+        }
+        cx = std.f32.clamp((best % W).to_f32(), 3.0, 124.0)
+        cy = std.f32.clamp((best / W).to_f32(), 3.0, 200.0)
+        if w.land.dam[best] == 0 && w.land.pool[best] != from && w.land.ground[best] < w.land.pools[w.land.pool[best].to_u64()].level { break }
+    }
+    mark(mut w, cx, cy)
+    let pool = w.land.pool[cy.to_u64() * W + cx.to_u64()].to_u32()
+    let seen: [u8; 24] = [0; 24]
+    for _ in 0..14u64 {
+        let p = w.land.pools[pool.to_u64()]
+        seen[pool.to_u64()] = 1
+        mark(mut w, p.x, p.y)
+        let low: f32 = 999.0
+        let way: u64 = LIPS
+        for i in 0..w.land.lip_count.to_u64() {
+            let l = w.land.lips[i]
+            if l.a != pool || seen[l.b.to_u64()] == 1 { continue }
+            let h = w.land.ground[l.y.round().to_u64() * W + l.x.round().to_u64()]
+            if h < low {
+                low = h
+                way = i
+            }
+        }
+        if way == LIPS { break }
+        let l = w.land.lips[way]
+        mark(mut w, l.x, l.y)
+        pool = l.b
+    }
+    w.trace_n
+}
+
+priv fn mark(mut w: World, x: f32, y: f32) {
+    if w.trace_n >= 32 { return }
+    let k = (w.trace_n * 2).to_u64()
+    w.trace[k] = x
+    w.trace[k + 1] = y
+    w.trace_n += 1
+}
