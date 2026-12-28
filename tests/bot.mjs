@@ -52,7 +52,8 @@ export class Bot {
     let v = 1 / (cost ** .8)
     if (love >= 0) v *= 5 - love * .7
     // Read the task card.
-    if (t === 5 && u.key === 'WHEEL' || t === 20 && u.key === 'DITCH' || t === 21 && u.key === 'BARROW' || t === 23 && u.key === 'SIPHON' || t === 14 && (u.key === 'GATE' || u.key === 'SLOT') || t === 12 && u.key === 'BUCKET' || t === 13 && u.key === 'PODS' || t === 10 && (u.key === 'SIPHON' || u.key === 'PIPE')) v *= 60
+    if (this.g.call('wanted') < 255 && this.g.call('next') === i) v *= 60
+    else if (t === 5 && u.key === 'WHEEL' || t === 20 && u.key === 'DITCH' || t === 21 && u.key === 'BARROW' || t === 23 && u.key === 'SIPHON' || t === 14 && (u.key === 'GATE' || u.key === 'SLOT') || t === 12 && u.key === 'BUCKET' || t === 13 && u.key === 'PODS' || t === 10 && (u.key === 'SIPHON' || u.key === 'PIPE')) v *= 60
     if (['SLOT', 'NOD', 'FLOW', 'CREST'].includes(u.key)) v *= 2
     return v
   }

@@ -135,8 +135,8 @@ async function build(w) {
   await tool(0)
 }
 async function gates(w) { for (const l of w.lips.map((l, i) => ({...l, i}))) if (l.kind === 2 && l.shut && w.pools[l.a].f > .8 && !w.rank[C.TRIP]) { if (how === 'mouse' || how === 'touch') { await bring(l.x, l.y); const p = await lipAt(l.i); if (how === 'mouse') await pg.mouse.click(p[0], p[1]); else { await finger('touchStart', [p]); await finger('touchEnd', []); await real(20) } } else { await steer(l.x, l.y, 1, 4); await press(how === 'key' ? 'Space' : 'Enter') } await run(.1); await clear(); return } }
-const seen = {}, spots = {}
-const score = (i, g) => { const u = U[i]; let v = 1; if (g === 5 && u.key === 'WHEEL' || g === 14 && u.key === 'GATE' || g === 12 && u.key === 'BUCKET' || g === 13 && u.key === 'PODS' || g === 10 && u.key === 'SIPHON' || g === 23 && u.key === 'SIPHON' || g === 20 && u.key === 'DITCH' || g === 21 && u.key === 'BARROW') v = 40; if (/SLOT|FLOW|CREST|NOD|REMEMBER/.test(u.key)) v = 3; return v }
+const seen = {}, spots = {}; let want = 255
+const score = (i, g) => { const u = U[i]; let v = 1; if (i === want) return 40; if (g === 5 && u.key === 'WHEEL' || g === 14 && u.key === 'GATE' || g === 12 && u.key === 'BUCKET' || g === 13 && u.key === 'PODS' || g === 10 && u.key === 'SIPHON' || g === 23 && u.key === 'SIPHON' || g === 20 && u.key === 'DITCH' || g === 21 && u.key === 'BARROW') v = 40; if (/SLOT|FLOW|CREST|NOD|REMEMBER/.test(u.key)) v = 3; return v }
 await shot('title'); if (how === 'key' || how === 'pad') { await focus('#titlebtns .btn'); await press('Enter') } else await hit('#titlebtns .btn'); await real(200); await run(2); await shot('start')
 let was = '', stuck = 0, wall = Date.now()
 while (t < minutes * 60) {
@@ -161,7 +161,8 @@ while (t < minutes * 60) {
   k = 0; do { await run(1); w = await look(); if (w.rank[C.GATE] && !w.busy && g === 14) await gates(w) } while (w.flood.on && k++ < 45); if (!w.floods && t > 30) note('no flood after 30 s')
   if (spots.now) { spots.now[0].push({x: spots.now[1], v: w.last.pay}); if (spots.now[0].length > 8) spots.now[0].shift() }
   if (w.busy) { await clear(); w = await look() }
-  // Spend.
+  // Spend. The goal card and the button by the map both name what the goal needs.
+  want = await pg.evaluate(() => notch.sim.call('wanted') < 255 ? notch.sim.call('next') : 255)
   if (w.mapbtn && w.mode === 0) {
     let n = 0; for (; n < 5; n++) { const can = w.gate.map((v, i) => i).filter(i => w.gate[i] && w.price[i] <= (i >= C.OLD_WAYS ? w.memory : w.marks) && !(U[i].key === 'TORRENT' && how !== 'mouse' && how !== 'pad') && !(U[i].key === 'PATIENCE' && (how === 'mouse' || how === 'pad'))); if (!can.length) break; const i = can.reduce((m, i) => score(i, g) / w.price[i] ** .8 > score(m, g) / w.price[m] ** .8 ? i : m); if (!await buy(i)) { note('buy failed: ' + U[i].name); log('state', await pg.evaluate(() => [notch.ui.map.pick, notch.ui.map.moved, document.activeElement?.id, notch.sim.w.book.marks, document.getElementById('buybtn')?.textContent].join(' '))); await shot('fail'); break } if (!seen[i]) { seen[i] = 1; log('bought', U[i].name) } w = await look() }
     if (n && Object.keys(seen).length % 12 === 0) await shot('map')
