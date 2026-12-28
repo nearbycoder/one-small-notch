@@ -45,7 +45,7 @@ export const TASKS = [
   ['Water going up', 'Keep the siphons running'],
   ['Rattle the dishes', 'Earn 2 million with one flood'],
   ['Let it stand', 'Keep eight pans brimming for a minute'],
-  ['Everything you\'ve got', 'Earn 2 billion down here'],
+  ['Everything you\'ve got', 'Earn a billion down here'],
 ]
 /** Which of the lines above comes when, nine to a reach: see src/tasks.blood. */
 export const ORDER = [0, 1, 2, 3, 28, 4, 5, 29, 6, 7, 8, 9, 30, 10, 11, 31, 12, 13, 14, 15, 32, 16, 17, 33, 18, 19, 20, 21, 22, 34, 23, 35, 24, 25, 26, 27]

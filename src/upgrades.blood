@@ -153,7 +153,7 @@ pub const GLAZE: u64 = 69
 /// The Long Fan | Silt pays as it lands.
 pub const FAN: u64 = 70
 // Branch Pipes|Copper, brass and Hob's voice.
-/// Siphons | Copper pipes that lift water into gardens above it.
+/// Siphons | Copper pipes that lift water into gardens above it. Once laid, they stay through a dry year.
 pub const SIPHON: u64 = 71
 /// Wider Pipe | Siphons carry more.
 pub const PIPE: u64 = 72
@@ -293,7 +293,7 @@ pub const CARDS: [Card; 96] = [
     Card { cost: 300000.0, need: 63, reach: 1 },
     Card { cost: 240000000.0, need: 63, reach: 2, oath: 2 },
     Card { cost: 7200000000.0, need: 64, reach: 3 },
-    Card { cost: 30000000.0, reach: 2 },
+    Card { cost: 500000.0, reach: 2 },
     Card { cost: 80000000.0, grow: 5.0, top: 4, need: 71, reach: 2 },
     Card { cost: 360000000.0, need: 71, reach: 2 },
     Card { cost: 600000000.0, need: 72, reach: 2 },

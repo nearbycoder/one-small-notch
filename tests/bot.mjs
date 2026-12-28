@@ -3,6 +3,7 @@
 // second from the first notch to the last flood.
 import {game, C, abi} from './host.mjs'
 import {upgrades as U, tasks as NEED} from '../docs/play/js/layout.js'
+import {News} from './news.mjs'
 export {U}
 const rng = seed => () => { seed = seed * 1664525 + 1013904223 >>> 0; return seed / 2 ** 32 }
 const TASKS = NEED.length / 4
@@ -18,11 +19,11 @@ export const STYLES = {
 export class Bot {
   constructor(sim, style, seed = 5) {
     this.g = sim; this.s = STYLES[style]; this.name = style; this.r = rng(seed); this.t = 0; this.idle = 0
-    this.log = []; this.arms = {}; this.owned = []; this.spots = {}; this.menu = 0; this.lastTask = -1; this.flowed = new Float32Array(160)
+    this.log = []; this.news = new News(U.map(u => u.name)); this.arms = {}; this.owned = []; this.spots = {}; this.menu = 0; this.lastTask = -1; this.flowed = new Float32Array(160)
   }
   get w() { return this.g.w }
   get b() { return this.g.w.book }
-  note(what, x = '') { const l = {t: this.t, what, x, marks: this.b.marks}; this.log.push(l); this.tell?.(l) }
+  note(what, x = '') { const l = {t: this.t, what, x, marks: this.b.marks}; this.log.push(l); this.news.look(this.t, this.b); this.tell?.(l) }
   run(sec) { for (let i = Math.round(sec * 60); i > 0; i--) { this.g.step(0, 0, 64, 60); this.t += 1 / 60; if (i % 12 === 0) this.watch() } }
   watch() {
     const w = this.w, b = this.b, r = b.reach
@@ -149,4 +150,44 @@ export class Bot {
     this.note(w.mode === 2 ? 'the end' : 'finale stuck at ' + w.stage); return w.mode === 2
   }
 }
-export async function campaign(style, seed = 5, limit, tell) { const b = new Bot(await game(seed), style, seed); b.tell = tell; const done = b.play(limit); const ended = done && b.finale(); return {bot: b, done, ended} }
+/** The player of hands.mjs without the browser: one stroke a flood, waits for the water to stop, buys what's cheap,
+ *  sets machines down where there's room and doesn't tune anything. Most people are nearer to this than to the others. */
+export class Middling extends Bot {
+  constructor(sim, style, seed) { super(sim, 'thrifty', seed); this.name = style; this.oath = style === 'middling-patience' ? 'PATIENCE' : 'TORRENT' }
+  stroke(x, y0, y1) { for (let i = 0; i <= 36; i++) { this.g.step(0, 1, x, y0 + (y1 - y0) * i / 36); this.t += 1 / 60 } this.g.step(0, 0, x, y1); this.t += 1 / 60 }
+  goal() { return GOAL[this.task()] }
+  turn() {
+    const w = this.w, b = this.b, g = this.goal(), all = () => [0, 1, 2, 3].filter(i => w.springs[i].pool < 24)
+    let k = 0; while (w.springs[0].state !== 1 && k++ < 80) this.run(.75)
+    if (g === 15 || this.r() < .4) { k = 0; while (all().some(i => w.springs[i].state !== 1) && k++ < 60) this.run(.75) }
+    this.run(1 + this.r() * 2); this.handwork(); let now = null
+    for (const s of all().reverse()) {
+      if (w.springs[s].state !== 1 && s) continue
+      const p = w.land.pools[w.springs[s].pool], a = this.spots[b.reach + ':' + s] ??= [], best = a.length > 3 && this.r() > .25 ? a.reduce((m, q) => q.v > m.v ? q : m).x : (this.r() - .5) * 1.2, x = p.x + best * p.rx, y = this.g.call('crest', s, x); if (y < 0) continue
+      this.stroke(x, y - 6.5, y + 6.5); if (w.springs[s].state === 1 && w.springs[s].dug < 3) this.stroke(x, y - 7, y + 7); if (!s) now = [a, best]
+    }
+    k = 0; do this.run(1); while (w.flood.on && k++ < 45)
+    if (now) { now[0].push({x: now[1], v: w.last.pay}); if (now[0].length > 8) now[0].shift() }
+    this.shop()
+  }
+  open() { const g = this.g; return Array.from({length: C.UPGRADES}, (_, i) => i).filter(i => g.call('gate', i) === 0 && g.call('seen', i) === 2 && !(/^(TORRENT|PATIENCE)$/.test(U[i].key) && U[i].key !== this.oath)) }
+  take(i) { if (this.g.call('buy', i) !== 1) throw new Error('could not buy ' + U[i].name); this.menu += 4; if (!this.owned.includes(i)) { this.owned.push(i); this.note('buy', U[i].name) } }
+  shop() {
+    const g = this.g, b = this.b, t = this.goal(), want = g.call('wanted') < 255 ? g.call('next') : 255, cost = i => g.call('price', i)
+    const score = i => (i === want || {5: 'WHEEL', 14: 'GATE', 12: 'BUCKET', 13: 'PODS', 10: 'SIPHON', 23: 'SIPHON', 20: 'DITCH', 21: 'BARROW'}[t] === U[i].key ? 40 : /SLOT|FLOW|CREST|NOD|REMEMBER/.test(U[i].key) ? 3 : 1) / cost(i) ** .8
+    let n = 0; for (; n < 5; n++) { if (want < 255 && cost(want) > b.marks && cost(want) < b.marks * 6) break; const can = this.open().filter(i => cost(i) <= (i >= C.OLD_WAYS ? b.memory : b.marks)); if (!can.length) break; this.take(can.reduce((m, i) => score(i) > score(m) ? i : m)) }
+    if (n) this.machines(); return n
+  }
+  machines() {
+    const w = this.w, b = this.b, k0 = {14: 2, 12: 3, 5: 1}[this.goal()], have = k => b.rank[[0, C.WHEEL, C.GATE, C.BUCKET, C.BEAVER][k]], can = [1, 3, 2, 4].filter(have); if (!can.length) return
+    const lips = Array.from({length: w.land.lip_count}, (_, i) => i), mine = lips.filter(i => w.rigs[i].kind).length; let free = Math.min(3, w.stats.slots - mine)
+    if (free <= 0) { if (!k0 || k0 === 1 || lips.filter(i => w.rigs[i].kind === k0).length >= 2) return; free = -1 }
+    for (const i of lips.filter(i => (free < 0 ? w.rigs[i].kind && w.rigs[i].kind !== k0 : !w.rigs[i].kind) && w.land.lips[i].y < 120).sort((p, q) => w.land.lips[p].y - w.land.lips[q].y).slice(0, Math.abs(free))) { this.g.call('place', i, k0 && have(k0) ? k0 : can[(i + mine) % can.length]); this.menu += 2 }
+  }
+  roam() {
+    const b = this.b, g = this.g, go = () => { const r = Array.from(b.task).findIndex((q, i) => i < b.opened && q < TASKS); if (r >= 0 && r !== b.reach) { g.call('travel', r); this.note('travel', r); this.machines() } }
+    if (this.task() < 0) return go()
+    if (g.call('can_dry') && (this.goal() === 22 || g.call('lesson') >= Math.max(9, b.memory_total * .8))) { const l = g.call('lesson'); g.call('dry', 0); this.note('dry', l); this.menu += 25; for (let q = 0; q < 4; q++) { const c = this.open().filter(i => i >= C.OLD_WAYS && g.call('price', i) <= b.memory); if (!c.length) break; this.take(c[0]) } go() }
+  }
+}
+export async function campaign(style, seed = 5, limit, tell) { const b = new (style.startsWith('middling') ? Middling : Bot)(await game(seed), style, seed); b.tell = tell; const done = b.play(limit); const ended = done && b.finale(); return {bot: b, done, ended} }

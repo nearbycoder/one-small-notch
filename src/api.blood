@@ -64,6 +64,7 @@ namespace sill
 @export("game_valve") pub fn game_valve(mut w: World) -> u32 { if pull_valve(mut w) { 1 } else { 0 } }
 @export("game_travel") pub fn game_travel(mut w: World, reach: u32) -> u32 { if travel(mut w, reach) { 1 } else { 0 } }
 @export("game_lesson") pub fn game_lesson(w: World) -> f64 { lesson(w) }
+@export("game_put_by") pub fn game_put_by(w: World) -> f64 { put_by(w) }
 @export("game_can_dry") pub fn game_can_dry(w: World) -> u32 { if can_dry(w) { 1 } else { 0 } }
 @export("game_dry") pub fn game_dry(mut w: World, weather: u32) -> u32 { if dry_out(mut w, weather) { 1 } else { 0 } }
 @export("game_unswear") pub fn game_unswear(mut w: World) -> u32 { if unswear(mut w) { 1 } else { 0 } }

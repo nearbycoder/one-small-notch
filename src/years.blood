@@ -9,23 +9,28 @@ pub fn lesson(w: World) -> f64 {
     v.floor()
 }
 
+/// Marks put by for the new year: a hundredth of what this one earned, so the
+/// first tools come back in one trip to the map and not over twenty minutes.
+pub fn put_by(w: World) -> f64 { (w.book.year_marks * 0.01).floor() }
+
 pub fn can_dry(w: World) -> bool { w.mode == 0 && w.book.task[0] >= 5 && lesson(w) >= most(2.0, w.book.memory_total.to_f32() * 0.3).to_f64() }
 
 /// The year ends. Marks and what they bought wash out; earthworks, machines,
-/// trees and part of the green stay, and the valley remembers.
+/// siphons, trees and part of the green stay, and the valley remembers. The
+/// Cistern City's goals need siphons, so losing them meant saving up twice.
 pub fn dry_out(mut w: World, weather: u32) -> bool {
     if !can_dry(w) { return false }
     let gain = lesson(w)
     w.book.memory += gain
     w.book.memory_total += gain
     w.book.year += 1
-    w.book.marks = 0.0
+    w.book.marks = put_by(w)
     w.book.year_marks = 0.0
     w.book.spade_spent = 0.0
     w.book.year_clock = 0.0
     w.book.totals[11] = 0.0
     w.book.totals[12] = 0.0
-    for i in 0..OLD_WAYS { w.book.rank[i] = 0 }
+    for i in 0..OLD_WAYS { if i != SIPHON { w.book.rank[i] = 0 } }
     let pick = 1 + (roll(mut w.book.seed) * 5.0).to_u32()
     if pick == w.book.weather { pick = pick % 5 + 1 }
     w.book.weather = if has(w, WEATHER) && weather >= 1 && weather <= 5 { weather } else { pick }

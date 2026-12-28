@@ -2,7 +2,7 @@
 import {readFileSync} from 'node:fs'
 import {Sim} from '../docs/play/js/sim.js'
 import {constants as C, abi} from '../docs/play/js/layout.js'
-const wasm = await WebAssembly.compile(readFileSync(new URL('../docs/play/game.wasm', import.meta.url)))
+const wasm = await WebAssembly.compile(readFileSync(process.env.WASM || new URL('../docs/play/game.wasm', import.meta.url)))
 export {C, abi}
 export async function game(seed = 7) {
   const s = new Sim((await WebAssembly.instantiate(wasm, {})).exports)

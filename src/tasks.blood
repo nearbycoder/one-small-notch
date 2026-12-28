@@ -71,7 +71,7 @@ pub const TASKS: [Task; 36] = [
     Task { goal: 13, need: 50.0, pay: 25000.0 },
     Task { goal: 25, need: 60.0, pay: 27000.0 },
     Task { goal: 15, need: 9.0, pay: 30000.0 },
-    Task { goal: 26, need: 2000000000.0, pay: 33000.0 },
+    Task { goal: 26, need: 1000000000.0, pay: 33000.0 },
     Task { goal: 8, need: 60.0, pay: 35000.0 },
     Task { goal: 7, need: 0.75, pay: 40000.0 },
     Task { goal: 9, need: 10.0, pay: 45000.0 },
@@ -101,6 +101,12 @@ pub fn goal(mut w: World, kind: u32, much: f32) {
     let r = w.book.reach.to_u64()
     w.book.task_have[r] += much
     if w.book.task_have[r] >= TASKS[t].need { finish(mut w, t) }
+}
+
+/// Count a share of whatever the current task needs.
+pub fn goal_part(mut w: World, kind: u32, part: f32) {
+    let t = task_now(w)
+    if t != 99 { goal(mut w, kind, TASKS[t].need * part) }
 }
 
 /// Raise the best so far toward the current task.

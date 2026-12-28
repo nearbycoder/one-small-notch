@@ -68,19 +68,25 @@ export class MapSheet {
     this.nodes = upgrades.map((u, i) => {
       const n = el('button', 'node', `<span class="bowl"><i></i>${iconOf(u.key)}</span><span class="tag"></span>`)
       n.dataset.id = i
-      n.onclick = () => { if (this.moved > 8) return; const again = this.pick === i && this.app.input.kind !== 'mouse'; this.choose(i); if (again && this.app.input.kind !== 'touch') this.buy() }
+      n.onclick = () => { if (this.moved > 8) return; const again = this.pick === i && this.app.input.kind !== 'mouse'; if (this.pick !== i || this.app.input.kind !== 'touch') this.choose(i); if (again && this.app.input.kind !== 'touch') this.buy() }
       n.ondblclick = () => this.buy()
       n.onfocus = () => { if (this.app.input.kind !== 'touch' && this.app.input.kind !== 'mouse') this.choose(i) }
       plane.append(n); return n
     })
     this.drag()
     a.ui.push(s, () => { this.sheet = null })
-    const next = at ?? a.sim.call('next')
+    const next = at ?? this.first()
     this.known = ''; this.spread()
     this.view.k = innerWidth < 620 || innerHeight < 480 ? .82 : Math.min(1, Math.max(.86, (this.wrap.clientWidth - 40) / L.w))
     this.choose(next === 255 || next == null ? this.pick : next, true)
     this.refresh()
     this.nodes[this.pick].focus({preventScroll: true})
+  }
+  /** Where to open: what the goal needs, unless that's a long way off and there are things to buy today at the other end of the map. */
+  first() {
+    const s = this.app.sim, have = s.w.book.marks, next = s.call('next'); if (next === 255 || s.call('price', next) <= have * 6) return next
+    let best = next, low = Infinity; for (let i = 0; i < 79; i++) if (s.call('gate', i) === 0 && s.call('seen', i) === 2) { const c = s.call('price', i); if (c <= have && c < low) { low = c; best = i } }
+    return best
   }
   drag() {
     const w = this.wrap, pts = new Map(); this.moved = 0
@@ -93,7 +99,9 @@ export class MapSheet {
       if (this.moved > 8 && !w.hasPointerCapture(e.pointerId)) w.setPointerCapture(e.pointerId)
       this.place()
     }
-    w.onpointerup = w.onpointercancel = e => pts.delete(e.pointerId)
+    w.onpointercancel = e => pts.delete(e.pointerId)
+    // A still finger chooses as it lifts. Browsers sometimes leave out the click that should follow.
+    w.onpointerup = e => { const n = e.pointerType === 'touch' && pts.size === 1 && pts.has(e.pointerId) && this.moved <= 8 && e.target.closest?.('.node'); pts.delete(e.pointerId); if (n && !n.disabled && this.pick !== +n.dataset.id) this.choose(+n.dataset.id) }
     w.onwheel = e => { e.preventDefault(); if (e.ctrlKey || !e.shiftKey && Math.abs(e.deltaX) < 1) this.zoom(Math.exp(-e.deltaY * .0012), e.clientX, e.clientY); else { this.view.x -= e.deltaX || e.deltaY; this.view.y -= e.deltaX ? e.deltaY : 0 } this.place() }
   }
   zoom(f, cx, cy) { const r = this.wrap.getBoundingClientRect(), v = this.view, k = Math.min(1.5, Math.max(.8, v.k * f)), x = cx - r.left, y = cy - r.top; v.x = x - (x - v.x) * k / v.k; v.y = y - (y - v.y) * k / v.k; v.k = k; this.place() }

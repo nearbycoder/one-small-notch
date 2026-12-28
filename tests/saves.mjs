@@ -1,5 +1,6 @@
 // Saves: everything survives a round trip, nothing in a bad one gets through.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {bench, C, suite, game} from './lib.mjs'
 import {abi, tasks} from '../docs/play/js/layout.js'
 globalThis.matchMedia = () => ({matches: false})
@@ -27,6 +28,15 @@ await suite('saves', {
     const y = g.call('crest', 0, 64); for (let p = 0; p < 2; p++) for (let i = 0; i <= 12; i++) g.step(0, true, 64, y - 8 + i * 1.3)
     for (let i = 0; i < 600; i++) g.step(0, false, 64, 60)
     assert.ok(g.w.book.floods > f, 'no flood after loading')
+  },
+  async 'a save from the first release, stuck saving for Siphons, opens and moves on'() {
+    const g = await game(1), b = g.w.book; await unpack(g, readFileSync(new URL('./old/cistern-city-0e7e193.bin', import.meta.url)).slice())
+    assert.equal(Array.from(b.task).join(), '9,9,2,0'); assert.equal(b.reach, 2); assert.equal(b.year, 5); assert.equal(b.rank[C.SIPHON], 0); assert.ok(b.marks > 12e6)
+    assert.equal(g.call('wanted'), C.SIPHON); assert.ok(g.call('price', C.SIPHON) < b.marks, 'Siphons still out of reach'); assert.equal(g.call('buy', C.SIPHON), 1)
+    b.marks = b.year_marks = 1e9; assert.equal(g.call('dry', 0), 1); assert.equal(b.rank[C.SIPHON], 1, 'the pipes washed away'); assert.equal(b.rank[C.PIPE], 0); assert.equal(b.rank[C.EDGE] > 1, false); assert.equal(b.marks, 1e7)
+    const f = b.floods; for (let i = 0; i < 60 * 40 && g.w.springs[0].state !== 1; i++) g.step(0, false, 64, 60)
+    const x = g.w.land.pools[g.w.springs[0].pool].x, y = g.call('crest', 0, x); for (let p = 0; p < 2; p++) for (let i = 0; i <= 12; i++) g.step(0, true, x, y - 8 + i * 1.3)
+    for (let i = 0; i < 600; i++) g.step(0, false, 64, 60); assert.ok(b.floods > f, 'no flood after loading')
   },
   async 'junk, cut-off and altered saves are refused'() {
     const bytes = await pack((await used()).g)

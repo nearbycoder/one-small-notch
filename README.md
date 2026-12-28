@@ -53,7 +53,8 @@ npm run serve          # then open the address it prints
 
 ```sh
 bash tools/build.sh check                     # blood test, check and lint
-npm test                                      # shaders, saves, story and builds
+npm test                                      # shaders, saves, story, builds and a quick look at pace (minutes)
+npm run pace                                  # eleven simulated campaigns: never 20 minutes without something new
 node tests/upgrades.mjs                       # buys all 96 and measures what each one does
 node tests/campaign.mjs torrent 5 all         # one simulated player, start to credits
 node tests/hands.mjs mouse 1280x720 40        # plays in a real browser with real input events

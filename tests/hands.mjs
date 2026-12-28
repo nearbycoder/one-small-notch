@@ -3,12 +3,14 @@
 // The game clock is stepped by hand so an hour passes in minutes, but every
 // cut, purchase and menu goes through the same events a person makes. Reading
 // the game's memory is how it "sees"; it never calls a rule itself.
+// It fails if twenty minutes ever pass with nothing new.
 // Gamepads are emulated: the page is given a standard pad through getGamepads.
 import * as pw from 'playwright'
 import {mkdirSync, writeFileSync} from 'node:fs'
 import {serve} from '../tools/serve.mjs'
 import {constants as C, upgrades as U, tasks as NEED} from '../docs/play/js/layout.js'
 import {readFileSync} from 'node:fs'
+import {News} from './news.mjs'
 const [,, how = 'mouse', size = how === 'touch' ? '390x844' : '1280x720', minutes = '240', engine = 'chromium'] = process.argv
 const [W, H] = size.split('x').map(Number), EACH = NEED.length / 4, out = process.env.OUT || '/tmp/hands-' + how; mkdirSync(out, {recursive: true})
 const GOAL = [...readFileSync(new URL('../src/tasks.blood', import.meta.url), 'utf8').matchAll(/goal: (\d+), need/g)].map(m => +m[1])
@@ -103,9 +105,11 @@ const tool = async n => { for (let k = 0; k < 4; k++) { if ((await look()).tool 
 /** Go to an upgrade on the map and buy it. */
 async function buy(i) {
   if (!(await look()).map) { if (how === 'key' || how === 'pad') await press('KeyM'); else await hit('#mapbtn'); await real(60); await run(.1) }
+  // The map glides for a third of a second to whatever was chosen last. Nobody taps before it stops.
+  if (how === 'touch') await real(350)
   if (how === 'key' || how === 'pad') { if (!await focus(`.node[data-id="${i}"]`, 90)) { note('could not walk to ' + U[i].name + ' on the map'); return false } await press('Enter') }
   else {
-    for (let k = 0; k < 12; k++) {
+    for (let k = 0; k < 40; k++) {
       const s = await pg.evaluate(i => { const n = notch.ui.map.nodes[i].getBoundingClientRect(), w = notch.ui.map.wrap.getBoundingClientRect(); return [n.left + n.width / 2, n.top + 34, w.left, w.top, w.right, w.bottom] }, i)
       const [x, y, l, tp, rt, bt] = s; if (x > l + 30 && x < rt - 30 && y > tp + 30 && y < bt - 30) { if (how === 'mouse') await pg.mouse.click(x, y); else { await finger('touchStart', [[x, y]]); await finger('touchEnd', []); await real(60) } break }
       const cx = (l + rt) / 2, cy = (tp + bt) / 2, dx = Math.max(-(rt - l) * .4, Math.min((rt - l) * .4, cx - x)), dy = Math.max(-(bt - tp) * .35, Math.min((bt - tp) * .35, cy - y))
@@ -133,7 +137,7 @@ async function build(w) {
   await tool(0)
 }
 async function gates(w) { for (const l of w.lips.map((l, i) => ({...l, i}))) if (l.kind === 2 && l.shut && w.pools[l.a].f > .8 && !w.rank[C.TRIP]) { if (how === 'mouse' || how === 'touch') { await bring(l.x, l.y); const p = await lipAt(l.i); if (how === 'mouse') await pg.mouse.click(p[0], p[1]); else { await finger('touchStart', [p]); await finger('touchEnd', []); await real(20) } } else { await steer(l.x, l.y, 1, 4); await press(how === 'key' ? 'Space' : 'Enter') } await run(.1); await clear(); return } }
-const seen = {}, spots = {}; let want = 255
+const seen = {}, spots = {}, news = new News(U.map(u => u.name)); let want = 255
 const score = (i, g) => { const u = U[i]; let v = 1; if (i === want) return 40; if (g === 5 && u.key === 'WHEEL' || g === 14 && u.key === 'GATE' || g === 12 && u.key === 'BUCKET' || g === 13 && u.key === 'PODS' || g === 10 && u.key === 'SIPHON' || g === 23 && u.key === 'SIPHON' || g === 20 && u.key === 'DITCH' || g === 21 && u.key === 'BARROW') v = 40; if (/SLOT|FLOW|CREST|NOD|REMEMBER/.test(u.key)) v = 3; return v }
 await shot('title'); if (how === 'key' || how === 'pad') { await focus('#titlebtns .btn'); await press('Enter') } else await hit('#titlebtns .btn'); await real(200); await run(2); await shot('start')
 // FROM=last skips to the evening before the last flood.
@@ -141,7 +145,7 @@ if (process.env.FROM === 'last') await pg.evaluate(() => { const b = notch.sim.w
 let was = '', stuck = 0, wall = Date.now()
 while (t < minutes * 60) {
   let w = await look()
-  const now = w.task.join() + w.year; if (now !== was) { was = now; stuck = t; log('tasks', w.task.join(), 'year', w.year, 'best', w.best.toExponential(1), 'chain', w.chain, 'real', ((Date.now() - wall) / 1000 | 0) + 's'); await shot('t' + w.task.join('')) }
+  news.look(t, w); const now = w.task.join() + w.year; if (now !== was) { was = now; stuck = t; log('tasks', w.task.join(), 'year', w.year, 'best', w.best.toExponential(1), 'chain', w.chain, 'real', ((Date.now() - wall) / 1000 | 0) + 's'); await shot('t' + w.task.join('')) }
   if (w.busy) { await clear(); w = await look() }
   if (w.task[3] >= EACH) break
   if (t - stuck > 2400) { log('STUCK'); break }
@@ -164,12 +168,12 @@ while (t < minutes * 60) {
   // Spend. The goal card and the button by the map both name what the goal needs.
   want = await pg.evaluate(() => notch.sim.call('wanted') < 255 ? notch.sim.call('next') : 255)
   if (w.mapbtn && w.mode === 0) {
-    let n = 0; for (; n < 5; n++) { if (want < 255 && w.price[want] > w.marks && w.price[want] < w.marks * 6) break; const can = w.gate.map((v, i) => i).filter(i => w.gate[i] && w.price[i] <= (i >= C.OLD_WAYS ? w.memory : w.marks) && !(U[i].key === 'TORRENT' && how !== 'mouse' && how !== 'pad') && !(U[i].key === 'PATIENCE' && (how === 'mouse' || how === 'pad'))); if (!can.length) break; const i = can.reduce((m, i) => score(i, g) / w.price[i] ** .8 > score(m, g) / w.price[m] ** .8 ? i : m); if (!await buy(i)) { note('buy failed: ' + U[i].name); log('state', await pg.evaluate(() => [notch.ui.map.pick, notch.ui.map.moved, document.activeElement?.id, notch.sim.w.book.marks, document.getElementById('buybtn')?.textContent].join(' '))); await shot('fail'); break } if (!seen[i]) { seen[i] = 1; log('bought', U[i].name) } w = await look() }
+    let n = 0; for (; n < 5; n++) { if (want < 255 && w.price[want] > w.marks && w.price[want] < w.marks * 6) break; const can = w.gate.map((v, i) => i).filter(i => w.gate[i] && w.price[i] <= (i >= C.OLD_WAYS ? w.memory : w.marks) && !(U[i].key === 'TORRENT' && how !== 'mouse' && how !== 'pad') && !(U[i].key === 'PATIENCE' && (how === 'mouse' || how === 'pad'))); if (!can.length) break; const i = can.reduce((m, i) => score(i, g) / w.price[i] ** .8 > score(m, g) / w.price[m] ** .8 ? i : m); if (!await buy(i)) { note('buy failed: ' + U[i].name); log('state', await pg.evaluate(() => [notch.ui.map.pick, notch.ui.map.moved, document.activeElement?.id, notch.sim.w.book.marks, document.getElementById('buybtn')?.textContent].join(' '))); await shot('fail'); break } if (!seen[i]) { seen[i] = 1; log('bought', U[i].name) } w = await look(); news.look(t, w) }
     if (n && Object.keys(seen).length % 12 === 0) await shot('map')
     if (w.map) { await press2(); w = await look() }
     if (n) await build(w)
   }
-  if (w.dry && (g === 22 || w.lesson >= Math.max(9, w.memTotal * .8))) { if (how === 'key' || how === 'pad') await press('Menu'); else await hit('#menu'); await real(60); const i = await pg.evaluate(() => [...document.querySelectorAll('.card .btn')].findIndex(b => b.textContent === 'Let the spring go dry')); if (i >= 0) { await hit(`.card .btn:nth-child(${i + 1})`); await real(60); await shot('dry'); await hit('.card .btn.main'); await real(2600); await run(2); await clear(); for (let q = 0; q < 4; q++) { const z = await look(), can = z.gate.map((v, i) => i).filter(i => i >= C.OLD_WAYS && z.gate[i] && z.price[i] <= z.memory); if (!can.length) break; if (!await buy(can[0])) break } await clear(); const z = await look(); const to = z.task.findIndex((q, i) => i < z.opened && q < EACH); if (to > 0) await travel(to) } else note('no dry button') }
+  if (w.dry && (g === 22 || w.lesson >= Math.max(9, w.memTotal * .8))) { if (how === 'key' || how === 'pad') await press('Menu'); else await hit('#menu'); await real(60); const i = await pg.evaluate(() => [...document.querySelectorAll('.card .btn')].findIndex(b => b.textContent === 'Let the spring go dry')); if (i >= 0) { await hit(`.card .btn:nth-child(${i + 1})`); await real(60); await shot('dry'); await hit('.card .btn.main'); await real(2600); await run(2); await clear(); for (let q = 0; q < 4; q++) { const z = await look(); news.look(t, z); const can = z.gate.map((v, i) => i).filter(i => i >= C.OLD_WAYS && z.gate[i] && z.price[i] <= z.memory); if (!can.length) break; if (!await buy(can[0])) break } await clear(); const z = await look(); const to = z.task.findIndex((q, i) => i < z.opened && q < EACH); if (to > 0) await travel(to) } else note('no dry button') }
 }
 async function press2() { if (how === 'key' || how === 'pad') await press('Escape'); else await hit('#mapsheet .x, .sheet .x'); await real(20) }
 // ---- The last flood ----
@@ -184,6 +188,7 @@ if (w.task[3] >= EACH) {
   log('mode', w.mode, 'won', w.won); await run(10); await shot('sea'); for (let i = 0; i < 8; i++) { await run(8); await real(400) } await shot('credits')
   log(await pg.evaluate(() => document.body.innerText.slice(-300).replace(/\n+/g, ' / ')))
 }
+log('quiet', news.text())
 log('done', JSON.stringify({how, size, engine, minutes: +(t / 60).toFixed(1), won: w.won, upgrades: w.rank.filter(Boolean).length, years: w.year, errors: errors.length, notes: [...notes]}))
-writeFileSync(out + '/result.json', JSON.stringify({how, size, engine, minutes: t / 60, won: w.won, tasks: w.task, errors, notes: [...notes]}))
-await browser.close(); server.close(); process.exitCode = w.won ? 0 : 1
+writeFileSync(out + '/result.json', JSON.stringify({news: news.log, how, size, engine, minutes: t / 60, won: w.won, tasks: w.task, errors, notes: [...notes]}))
+await browser.close(); server.close(); process.exitCode = w.won && (process.env.FROM || news.gaps()[0].mins <= 20) ? 0 : 1
