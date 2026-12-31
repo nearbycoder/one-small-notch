@@ -17,7 +17,7 @@ Every line of speech was checked by transcribing it back on a computer. Nobody h
 
 ## Other people's work
 
-- [Blood](https://blood-lang.org) 0.0.24, the language the water and all the rules are written in
+- [Blood](https://blood-lang.org) 0.0.28, the language the water and all the rules are written in
 - [Three.js](https://threejs.org), MIT, in `docs/play/lib/`
 - [Federo](https://fonts.google.com/specimen/Federo) by Cyreal and [Alegreya Sans](https://fonts.google.com/specimen/Alegreya+Sans) by Juan Pablo del Peral, SIL Open Font License 1.1
 - [Playwright](https://playwright.dev), [axe-core](https://github.com/dequelabs/axe-core) and [esbuild](https://esbuild.github.io) for testing and packing

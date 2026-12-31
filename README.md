@@ -29,7 +29,7 @@ Settings has reduced motion, larger text, caption and volume controls, and dig-b
 
 ## Build it
 
-You need Node 22 or later and [Blood](https://blood-lang.org) 0.0.24. The built game is already in `docs/`, so to play from a checkout you only need the last line.
+You need Node 22 or later and [Blood](https://blood-lang.org) 0.0.28. The built game is already in `docs/`, so to play from a checkout you only need the last line.
 
 ```sh
 npm ci
